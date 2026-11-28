@@ -1,0 +1,47 @@
+[
+  {
+    "name": "Ujjayanta Palace",
+    "period": "",
+    "location": "Tripura",
+    "description": "Ujjayanta Palace is the state museum of the Indian state of Tripura and former royal palace of the princely state of Tripura. It was built by Maharaja Radha Kishore Manikya in 1901. It housed the State Legislative Assembly between 1973 and 2011. The palace primarily showcases the lifestyle, arts, culture, tradition and crafts of communities residing in northeast India, along with many stone sculptures of the Manikya dynasty.",
+    "wikiTitle": "Ujjayanta Palace",
+    "href": "/sites/ujjayanta-palace",
+    "slug": "ujjayanta-palace",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Ujjayanta_palace_Tripura_State_Museum_Agartala_India.jpg/330px-Ujjayanta_palace_Tripura_State_Museum_Agartala_India.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Ujjayanta_Palace",
+    "stateName": "Tripura",
+    "stateSlug": "tripura",
+    "collectorSource": "Wikipedia API",
+    "candidateSnippet": "until <span class=\"searchmatch\">Tripura&#039;s</span> merger with the Dominion of <span class=\"searchmatch\">India</span> <span class=\"searchmatch\">in</span> October 1949. The palace was purchased from the royal family by the Government of <span class=\"searchmatch\">Tripura</span> <span class=\"searchmatch\">in</span> 1972–73"
+  },
+  {
+    "name": "Agartala",
+    "period": "",
+    "location": "Tripura",
+    "description": "Agartala is the capital and the largest city of the Indian state of Tripura, situated on the banks of Haora/Saidra River, about 2 kilometres (1.2 mi) east of the border with Bangladesh and about 2,499 km (1,552 mi) from the national capital, New Delhi. According to 2022 AMC data, Agartala is the second most populous city after Guwahati in Northeast India. It is India's third international internet gateway and being developed under the Smart Cities Mission.",
+    "wikiTitle": "Agartala",
+    "href": "/sites/agartala",
+    "slug": "agartala",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Ujjayanta_palace_Tripura_State_Museum_Agartala_India.jpg/330px-Ujjayanta_palace_Tripura_State_Museum_Agartala_India.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Agartala",
+    "stateName": "Tripura",
+    "stateSlug": "tripura",
+    "collectorSource": "Wikipedia API",
+    "candidateSnippet": "Borok: [aguli]) is the capital and the largest city of the Indian state of <span class=\"searchmatch\">Tripura</span>, situated on the banks of Haora/Saidra River, about 2 kilometres (1.2 mi)"
+  },
+  {
+    "name": "Khowai",
+    "period": "",
+    "location": "Tripura",
+    "description": "Khowai is a town located in the Indian state of Tripura and a Municipal Council in Khowai district. The city lies on the banks of Khowai river and hence from the river the city gets its name. It was originally settled upon by Upendranath Roy. Located near the Bangladesh border, Khowai has boundaries with Bangladesh on its entire northern part.",
+    "wikiTitle": "Khowai",
+    "href": "/sites/khowai",
+    "slug": "khowai",
+    "image": "",
+    "wikipediaUrl": "https://en.wikipedia.org/wiki/Khowai",
+    "stateName": "Tripura",
+    "stateSlug": "tripura",
+    "collectorSource": "Wikipedia API",
+    "candidateSnippet": "Khowai is a town located <span class=\"searchmatch\">in</span> the Indian state of <span class=\"searchmatch\">Tripura</span> and a Municipal Council <span class=\"searchmatch\">in</span> Khowai district. The city lies on the banks of Khowai river and hence"
+  }
+]
