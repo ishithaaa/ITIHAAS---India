@@ -1,34 +1,8 @@
 # ITIHAAS State Coverage Audit
 
-## Starter data additions
-- Added 24 manually drafted heritage starter entries across 8 states missing from the cleaned collector batch.
-- These are short starter descriptions; historical facts should be verified before final submission.
+- The shared catalogue contains **906** records across 28 states and 3 union territories.
+- All 28 Indian states and Delhi have **30** sites each; Jammu and Kashmir has **22** and Ladakh has **14**.
+- Site names and routes are unique, and state records use the shared catalogue consumed by state pages, Search and Recommendations.
+- Some starter records and descriptions still need individual source verification.
 
-## States still without a catalogue entry
-- Andhra Pradesh
-- Arunachal Pradesh
-- Assam
-- Bihar
-- Chhattisgarh
-- Goa
-- Gujarat
-- Haryana
-- Himachal Pradesh
-- Jharkhand
-- Kerala
-- Madhya Pradesh
-- Maharashtra
-- Manipur
-- Meghalaya
-- Mizoram
-- Nagaland
-- Odisha
-- Punjab
-- Rajasthan
-- Sikkim
-- Tamil Nadu
-- Telangana
-- Tripura
-- Uttar Pradesh
-- Uttarakhand
-- West Bengal
+See [STATE_DATA_STATUS.md](./STATE_DATA_STATUS.md) for per-state counts.

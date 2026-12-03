@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { heritageSites } from "@/lib/heritageSites";
+import { fetchHeritageImage, type HeritageImage } from "@/lib/heritageImages";
 
 export default function StatePage() {
     const params = useParams<{ state: string }>();
@@ -16,64 +17,83 @@ export default function StatePage() {
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(" ");
 
-    const sites = heritageSites.filter((site) =>
-        site.location.toLowerCase().includes(stateName.toLowerCase())
+    const sites = useMemo(
+        () =>
+            heritageSites.filter((site) =>
+                site.location.toLowerCase().includes(stateName.toLowerCase())
+            ),
+        [stateName]
     );
 
-    const [images, setImages] = useState<Record<string, string>>({});
-    const [imageLoading, setImageLoading] = useState(true);
+    const [images, setImages] = useState<Record<string, HeritageImage>>({});
+    const [loadedStateSlug, setLoadedStateSlug] = useState<string | null>(null);
 
     useEffect(() => {
+        let cancelled = false;
+
         const fetchImages = async () => {
-            const results: Record<string, string> = {};
+            for (let i = 0; i < sites.length; i += 5) {
+                if (cancelled) return;
 
-            await Promise.all(
-                sites.map(async (site) => {
-                    try {
-                        const response = await fetch(
-                            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
-                                site.wikiTitle
-                            )}`
-                        );
+                const batch = sites.slice(i, i + 5);
+                const results: Record<string, HeritageImage> = {};
 
-                        if (!response.ok) return;
+                await Promise.all(
+                    batch.map(async (site) => {
+                        try {
+                            const image = await fetchHeritageImage(
+                                site.name,
+                                site.wikiTitle,
+                                site.location
+                            );
 
-                        const data = await response.json();
-
-                        if (data.thumbnail?.source) {
-                            results[site.name] = data.thumbnail.source;
+                            if (image) results[`${stateSlug}:${site.name}`] = image;
+                        } catch (error) {
+                            console.error(
+                                `Could not load image for ${site.name}:`,
+                                error
+                            );
                         }
-                    } catch (error) {
-                        console.error(
-                            `Could not load image for ${site.name}`,
-                            error
-                        );
-                    }
-                })
-            );
+                    })
+                );
 
-            setImages(results);
-            setImageLoading(false);
+                if (cancelled) return;
+                setImages((current) => ({ ...current, ...results }));
+
+                if (i + 5 < sites.length) {
+                    await new Promise((resolve) => setTimeout(resolve, 250));
+                }
+            }
         };
 
-        fetchImages();
-    }, [stateSlug]);
+        void fetchImages()
+            .catch((error) => {
+                console.error("Could not load heritage images:", error);
+            })
+            .finally(() => {
+                if (!cancelled) setLoadedStateSlug(stateSlug);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [sites, stateSlug]);
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson min-h-screen text-[#F5EFE3]">
 
             <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
                     <Link
                         href="/explore"
-                        className="font-serif text-2xl text-[#541B35]"
+                        className="font-serif text-2xl text-[#D5AF62]"
                     >
                         ITIHAAS
                     </Link>
 
                     <Link
                         href="/explore"
-                        className="text-sm text-[#541B35] hover:text-[#B83268]"
+                        className="text-sm text-[#F5EFE3]/80 hover:text-[#D5AF62]"
                     >
                         ← India
                     </Link>
@@ -83,15 +103,15 @@ export default function StatePage() {
             <section className="px-6 pb-12 pt-14">
                 <div className="mx-auto max-w-7xl">
 
-                    <p className="mb-5 text-xs uppercase tracking-[0.25em] text-[#B83268]">
+                    <p className="mb-5 text-xs uppercase tracking-[0.25em] text-[#D5AF62]">
                         India / {stateName}
                     </p>
 
-                    <h1 className="font-serif text-5xl text-[#291522] md:text-7xl">
+                    <h1 className="font-serif text-5xl text-[#F5EFE3] md:text-7xl">
                         Heritage of {stateName}
                     </h1>
 
-                    <p className="mt-6 max-w-3xl text-base leading-8 text-[#291522]/60">
+                    <p className="mt-6 max-w-3xl text-base leading-8 text-[#F5EFE3]/75">
                         Discover the monuments, temples, historic landmarks
                         and cultural treasures of {stateName}.
                     </p>
@@ -109,18 +129,18 @@ export default function StatePage() {
                             Explore Heritage Sites
                         </h2>
 
-                        <p className="text-sm text-[#291522]/40">
+                        <p className="text-sm text-[#F5EFE3]/55">
                             {sites.length} sites
                         </p>
                     </div>
 
                     {sites.length === 0 ? (
-                        <div className="rounded-xl border border-[#B08A4A]/25 bg-white/35 p-12 text-center">
+                        <div className="rounded-xl border border-[#B08A4A]/40 bg-[#F5EFE3] p-12 text-center text-[#291522]">
                             <h3 className="font-serif text-2xl">
                                 More history is coming soon.
                             </h3>
 
-                            <p className="mt-3 text-sm text-[#291522]/60">
+                            <p className="mt-3 text-sm text-[#291522]/70">
                                 We're currently building the heritage
                                 archive for {stateName}.
                             </p>
@@ -128,26 +148,36 @@ export default function StatePage() {
                     ) : (
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
 
-                            {sites.map((site) => (
+                            {sites.map((site) => {
+                                const imageKey = `${stateSlug}:${site.name}`;
+                                const image = images[imageKey];
+
+                                return (
                                 <article
                                     key={site.name}
-                                    className="group overflow-hidden rounded-xl border border-[#B08A4A]/25 bg-white/35 transition duration-300 hover:-translate-y-1 hover:border-[#B83268]/40 hover:shadow-lg"
+                                    className="group overflow-hidden rounded-xl border border-[#B08A4A]/40 bg-[#F5EFE3] text-[#291522] transition duration-300 hover:-translate-y-1 hover:border-[#B83268]/60 hover:shadow-lg"
                                 >
 
                                     <div className="relative h-52 overflow-hidden bg-[#C8B7C9]/30">
-
-                                        {images[site.name] ? (
+                                        {image?.url ? (
                                             <img
-                                                src={images[site.name]}
+                                                src={image.url}
                                                 alt={site.name}
                                                 className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                                                onError={() => {
+                                                    setImages((current) => {
+                                                        const updated = { ...current };
+                                                        delete updated[imageKey];
+                                                        return updated;
+                                                    });
+                                                }}
                                             />
                                         ) : (
                                             <div className="flex h-full items-center justify-center">
                                                 <p className="text-xs text-[#541B35]/40">
-                                                    {imageLoading
-                                                        ? "Loading..."
-                                                        : "Image unavailable"}
+                                                    {loadedStateSlug === stateSlug
+                                                        ? "Image unavailable"
+                                                        : "Loading..."}
                                                 </p>
                                             </div>
                                         )}
@@ -159,6 +189,20 @@ export default function StatePage() {
                                                 {stateName}
                                             </span>
                                         </div>
+
+                                        {image && (
+                                            <a
+                                                href={image.sourceUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="absolute bottom-3 right-3 max-w-[65%] truncate rounded bg-[#291522]/70 px-2 py-1 text-[9px] text-[#F5EFE3]/80 hover:text-white"
+                                            >
+                                                Photo: {image.credit}
+                                                {image.license
+                                                    ? ` · ${image.license}`
+                                                    : ""}
+                                            </a>
+                                        )}
 
                                     </div>
 
@@ -194,7 +238,8 @@ export default function StatePage() {
                                     </div>
 
                                 </article>
-                            ))}
+                                );
+                            })}
 
                         </div>
                     )}

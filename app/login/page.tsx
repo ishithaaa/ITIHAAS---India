@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
+import SignInArtworkBackdrop from "@/components/SignInArtworkBackdrop";
 
 export default function LoginPage() {
     const router = useRouter();
@@ -89,7 +90,7 @@ export default function LoginPage() {
         // CREATE ACCOUNT
         // =========================
 
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
             email: email.trim(),
             password,
             options: {
@@ -116,23 +117,21 @@ export default function LoginPage() {
         }
 
         setSuccess(
-            "Your account has been created successfully. You can now sign in."
+            data.session
+                ? "Account created successfully! You can sign in now."
+                : "Account created successfully! Check your email to confirm your account before you sign in."
         );
 
         setName("");
         setPassword("");
         setConfirmPassword("");
-
-        setTimeout(() => {
-            setMode("signin");
-            setSuccess("");
-        }, 1800);
+        setMode("signin");
 
         setLoading(false);
     };
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page min-h-screen bg-[#F5EFE3] text-[#291522]">
 
             {/* NAVBAR */}
             <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
@@ -159,9 +158,11 @@ export default function LoginPage() {
                 <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-[#B08A4A]/30 bg-[#F5EFE3] shadow-2xl md:grid-cols-2">
 
                     {/* LEFT SIDE */}
-                    <div className="relative flex min-h-[600px] flex-col justify-between overflow-hidden bg-[#541B35] p-10 text-[#F5EFE3]">
+                    <div className="relative flex min-h-[600px] flex-col justify-between overflow-hidden bg-[#4A0D20] p-10 text-[#F5EFE3]">
 
-                        <div>
+                        <SignInArtworkBackdrop />
+
+                        <div className="relative z-10">
                             <p className="mb-6 text-xs uppercase tracking-[0.3em] text-[#C8B7C9]">
                                 The Heritage Archive
                             </p>
@@ -179,7 +180,7 @@ export default function LoginPage() {
                             </p>
                         </div>
 
-                        <div className="border-t border-[#B08A4A]/40 pt-5">
+                        <div className="relative z-10 border-t border-[#B08A4A]/40 pt-5">
                             <p className="font-serif text-lg italic text-[#C8B7C9]">
                                 "Every monument has a story."
                             </p>
@@ -246,7 +247,11 @@ export default function LoginPage() {
 
                         {/* SUCCESS */}
                         {success && (
-                            <div className="mb-5 rounded-lg border border-[#B08A4A]/40 bg-[#B08A4A]/10 px-4 py-3 text-sm text-[#541B35]">
+                            <div
+                                role="status"
+                                aria-live="polite"
+                                className="mb-5 rounded-lg border border-[#B08A4A]/40 bg-[#B08A4A]/10 px-4 py-3 text-sm text-[#541B35]"
+                            >
                                 {success}
                             </div>
                         )}

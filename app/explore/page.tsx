@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IndiaMap } from "@vishalvoid/react-india-map";
+import { IndiaMap } from "vardhan-maps/react";
 import { createClient } from "@/lib/supabase";
 import { getStateById } from "@/lib/state";
 
@@ -12,7 +12,6 @@ export default function ExplorePage() {
 
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [loggingOut, setLoggingOut] = useState(false);
-
     // =========================
     // AUTHENTICATION CHECK
     // =========================
@@ -76,7 +75,7 @@ export default function ExplorePage() {
 
     if (checkingAuth) {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-[#F5EFE3]">
+            <main className="heritage-page flex min-h-screen items-center justify-center bg-[#F5EFE3]">
                 <div className="text-center">
                     <p className="font-serif text-2xl text-[#541B35]">
                         Opening the archive...
@@ -95,19 +94,19 @@ export default function ExplorePage() {
     // =========================
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson min-h-screen text-[#F5EFE3]">
 
             {/* =========================
                 NAVBAR
             ========================= */}
 
-            <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <nav className="border-b border-[#B08A4A]/30 bg-[#3A0918]/50 px-6 py-4 sm:px-8">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
 
                     {/* LOGO */}
                     <button
                         onClick={() => router.push("/")}
-                        className="font-serif text-2xl tracking-wide text-[#541B35]"
+                        className="font-serif text-2xl tracking-wide text-[#D5AF62]"
                     >
                         ITIHAAS
                     </button>
@@ -116,35 +115,35 @@ export default function ExplorePage() {
                     <div className="hidden items-center gap-8 md:flex">
                         <button
                             onClick={() => router.push("/explore")}
-                            className="text-sm font-medium text-[#541B35] transition-colors hover:text-[#B83268]"
+                            className="text-sm font-medium text-[#D5AF62] underline decoration-[#B08A4A] underline-offset-8 transition-colors hover:text-[#F5EFE3]"
                         >
                             Explore
                         </button>
 
                         <button
                             onClick={() => router.push("/search")}
-                            className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]"
+                            className="text-sm font-medium text-[#F5EFE3]/75 transition-colors hover:text-[#D5AF62]"
                         >
                             Search
                         </button>
 
                         <button
                             onClick={() => router.push("/favourites")}
-                            className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]"
+                            className="text-sm font-medium text-[#F5EFE3]/75 transition-colors hover:text-[#D5AF62]"
                         >
                             Favourites
                         </button>
 
                         <button
                             onClick={() => router.push("/recommendations")}
-                            className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]"
+                            className="text-sm font-medium text-[#F5EFE3]/75 transition-colors hover:text-[#D5AF62]"
                         >
                             Recommendations
                         </button>
 
                         <button
                             onClick={() => router.push("/assistant")}
-                            className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]"
+                            className="text-sm font-medium text-[#F5EFE3]/75 transition-colors hover:text-[#D5AF62]"
                         >
                             Assistant
                         </button>
@@ -154,7 +153,7 @@ export default function ExplorePage() {
                     <button
                         onClick={handleLogout}
                         disabled={loggingOut}
-                        className="rounded-full border border-[#541B35]/20 px-5 py-2 text-sm text-[#541B35] transition hover:border-[#B83268] hover:text-[#B83268] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-full border border-[#B08A4A]/70 px-5 py-2 text-sm text-[#D5AF62] transition hover:border-[#F5EFE3] hover:text-[#F5EFE3] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {loggingOut ? "Signing out..." : "Logout"}
                     </button>
@@ -166,21 +165,27 @@ export default function ExplorePage() {
                 PAGE HEADER
             ========================= */}
 
-            <section className="px-6 pb-8 pt-14">
+            <section className="px-6 pb-10 pt-12 text-center sm:pt-16">
                 <div className="mx-auto max-w-7xl">
 
-                    <p className="mb-3 text-xs uppercase tracking-[0.3em] text-[#B83268]">
+                    <p className="mb-3 text-xs uppercase tracking-[0.3em] text-[#D5AF62]">
                         Explore India
                     </p>
 
-                    <h1 className="font-serif text-5xl leading-tight text-[#291522] md:text-6xl">
+                    <h1 className="font-serif text-4xl leading-tight text-[#F5EFE3] sm:text-5xl md:text-6xl">
                         Discover India&apos;s Heritage
                     </h1>
 
-                    <p className="mt-5 max-w-2xl text-base leading-7 text-[#291522]/60">
+                    <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#F5EFE3]/75 sm:text-base">
                         Explore centuries of history, architecture and culture.
                         Select a state on the map to begin your journey.
                     </p>
+
+                    <div aria-hidden="true" className="mx-auto mt-6 flex w-40 items-center gap-3 text-[#D5AF62]">
+                        <span className="h-px flex-1 bg-[#B08A4A]/70" />
+                        <span className="text-xs">✦</span>
+                        <span className="h-px flex-1 bg-[#B08A4A]/70" />
+                    </div>
 
                 </div>
             </section>
@@ -189,36 +194,53 @@ export default function ExplorePage() {
                 MAP SECTION
             ========================= */}
 
-            <section className="px-6 pb-20">
-                <div className="mx-auto max-w-7xl">
+            <section className="px-4 pb-16 sm:px-6 sm:pb-20">
+                <div className="mx-auto max-w-[1440px]">
 
-                    <div className="grid overflow-hidden rounded-2xl border border-[#B08A4A]/30 bg-[#F5EFE3] shadow-sm lg:grid-cols-[1fr_320px]">
+                    <div className="grid overflow-hidden rounded-2xl border border-[#B08A4A]/70 bg-transparent shadow-[0_24px_70px_rgba(20,3,10,0.35)] lg:grid-cols-[minmax(0,2.4fr)_minmax(260px,0.8fr)]">
 
                         {/* MAP */}
-                        <div className="flex min-h-[650px] items-center justify-center border-b border-[#B08A4A]/20 p-6 lg:border-b-0 lg:border-r">
+                        <div className="flex min-h-[520px] items-center justify-center border-b border-[#B08A4A]/60 bg-[radial-gradient(ellipse_at_50%_25%,#fff5d9_0%,#f2e3bf_72%,#ead7ad_100%)] p-4 sm:p-6 lg:border-b-0 lg:border-r">
 
                             <div className="india-map-wrapper w-full">
 
                                 <IndiaMap
-                                    mapStyle={{
-                                        backgroundColor: "#C8B7C9",
-                                        hoverColor: "#B83268",
-                                        stroke: "#541B35",
+                                    mode="svg"
+                                    level="state"
+                                    width={800}
+                                    height={850}
+                                    stateStyle={{
+                                        fill: "#F1E3C3",
+                                        stroke: "#9B713A",
                                         strokeWidth: 1.5,
-                                        tooltipConfig: {
-                                            backgroundColor: "#291522",
-                                            textColor: "#F5EFE3",
-                                        },
                                     }}
-                                    onStateClick={handleStateClick}
+                                    onStateClick={(_name, state) => {
+                                        if (state.code) {
+                                            handleStateClick(state.code);
+                                        }
+                                    }}
+                                    tooltip
+                                    tooltipClassName="india-map-tooltip"
                                 />
+
+                                <p className="mt-1 text-right text-[10px] leading-none text-[#6B5236]">
+                                    ©{" "}
+                                    <a
+                                        href="https://www.openstreetmap.org/copyright"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="underline underline-offset-2"
+                                    >
+                                        OpenStreetMap contributors
+                                    </a>
+                                </p>
 
                             </div>
 
                         </div>
 
                         {/* SIDE INFORMATION */}
-                        <aside className="flex flex-col justify-between bg-[#541B35] p-8 text-[#F5EFE3]">
+                        <aside className="flex flex-col justify-center bg-transparent p-7 text-[#F5EFE3] sm:p-9">
 
                             <div>
 
@@ -226,7 +248,7 @@ export default function ExplorePage() {
                                     Begin your journey
                                 </p>
 
-                                <h2 className="mt-4 font-serif text-4xl leading-tight">
+                                <h2 className="mt-4 font-serif text-3xl leading-tight sm:text-4xl">
                                     Choose a state
                                 </h2>
 
@@ -238,110 +260,11 @@ export default function ExplorePage() {
 
                             </div>
 
-                            <div className="mt-12 border-t border-[#B08A4A]/40 pt-6">
-
-                                <p className="text-xs uppercase tracking-[0.2em] text-[#C8B7C9]">
-                                    Featured region
-                                </p>
-
-                                <button
-                                    onClick={() =>
-                                        router.push("/explore/karnataka")
-                                    }
-                                    className="mt-4 flex w-full items-center justify-between rounded-lg border border-[#F5EFE3]/20 px-4 py-4 text-left transition hover:border-[#B83268] hover:bg-[#B83268]/20"
-                                >
-                                    <div>
-
-                                        <p className="font-serif text-xl">
-                                            Karnataka
-                                        </p>
-
-                                        <p className="mt-1 text-xs text-[#F5EFE3]/50">
-                                            Hampi • Pattadakal • Mysore
-                                        </p>
-
-                                    </div>
-
-                                    <span className="text-xl">
-                                        →
-                                    </span>
-
-                                </button>
-
-                            </div>
-
                         </aside>
 
                     </div>
 
                 </div>
-            </section>
-
-            {/* =========================
-                EXPLORE INTRO
-            ========================= */}
-
-            <section className="border-t border-[#B08A4A]/20 bg-[#291522] px-6 py-20 text-[#F5EFE3]">
-
-                <div className="mx-auto max-w-7xl">
-
-                    <div className="grid gap-12 md:grid-cols-3">
-
-                        <div>
-
-                            <p className="text-xs uppercase tracking-[0.25em] text-[#C8B7C9]">
-                                01
-                            </p>
-
-                            <h3 className="mt-4 font-serif text-3xl">
-                                Explore
-                            </h3>
-
-                            <p className="mt-4 text-sm leading-7 text-[#F5EFE3]/60">
-                                Discover heritage sites through an interactive
-                                geographical journey across India.
-                            </p>
-
-                        </div>
-
-                        <div>
-
-                            <p className="text-xs uppercase tracking-[0.25em] text-[#C8B7C9]">
-                                02
-                            </p>
-
-                            <h3 className="mt-4 font-serif text-3xl">
-                                Learn
-                            </h3>
-
-                            <p className="mt-4 text-sm leading-7 text-[#F5EFE3]/60">
-                                Explore stories, architecture, timelines and
-                                historical context for each heritage site.
-                            </p>
-
-                        </div>
-
-                        <div>
-
-                            <p className="text-xs uppercase tracking-[0.25em] text-[#C8B7C9]">
-                                03
-                            </p>
-
-                            <h3 className="mt-4 font-serif text-3xl">
-                                Experience
-                            </h3>
-
-                            <p className="mt-4 text-sm leading-7 text-[#F5EFE3]/60">
-                                Build your own heritage journey with favourites,
-                                recommendations and interactive experiences.
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
             </section>
 
             {/* =========================

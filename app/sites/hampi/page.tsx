@@ -81,26 +81,12 @@ function cleanWikiHtml(rawHtml: string): string {
         });
     });
 
-    /* Fix external Wikipedia links */
+    doc.querySelectorAll(".reference, .mw-ref, sup.Inline-Template").forEach(
+        (citation) => citation.remove()
+    );
 
     doc.querySelectorAll("a").forEach((anchor) => {
-        const href = anchor.getAttribute("href");
-
-        if (!href) return;
-
-        if (href.startsWith("//")) {
-            anchor.setAttribute("href", `https:${href}`);
-        }
-
-        const finalHref = anchor.getAttribute("href") || "";
-
-        if (
-            finalHref.startsWith("http://") ||
-            finalHref.startsWith("https://")
-        ) {
-            anchor.setAttribute("target", "_blank");
-            anchor.setAttribute("rel", "noreferrer noopener");
-        }
+        anchor.replaceWith(...Array.from(anchor.childNodes));
     });
 
     /* Remove Wikipedia's own page heading */
@@ -422,13 +408,13 @@ export default function HampiPage() {
        ======================================================= */
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson site-detail-page min-h-screen text-[#F5EFE3]">
 
             {/* =================================================
     NAVBAR
     ================================================= */}
 
-            <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
 
                     {/* LOGO */}
@@ -549,7 +535,7 @@ export default function HampiPage() {
 
                     {/* TITLE */}
 
-                    <div>
+                    <div className="site-detail-copy">
 
                         <p className="text-sm uppercase tracking-[0.3em] text-[#9A493C]">
                             Heritage Archive
@@ -645,9 +631,9 @@ export default function HampiPage() {
                 LOCATION
                 ================================================= */}
 
-            <section className="border-y border-[#B08A4A]/30 bg-[#FBF8F1]">
+            <section className="border-y border-[#B08A4A]/30">
 
-                <div className="mx-auto max-w-7xl px-8 py-16">
+                <div className="mx-auto my-8 max-w-7xl rounded-2xl bg-[#FBF8F1] px-8 py-16">
 
                     <div className="mb-10">
 
@@ -759,7 +745,7 @@ export default function HampiPage() {
                 MAIN READING AREA
                 ================================================= */}
 
-            <section className="bg-[#FBF8F1]">
+            <section>
 
                 <div className="mx-auto grid max-w-7xl gap-12 px-8 py-16 lg:grid-cols-[minmax(0,1fr)_390px]">
 
@@ -767,7 +753,7 @@ export default function HampiPage() {
                         LEFT — WIKIPEDIA
                         ================================================= */}
 
-                    <article>
+                    <article className="rounded-2xl bg-[#FBF8F1] p-8">
 
                         <div className="mb-10">
 
@@ -778,11 +764,6 @@ export default function HampiPage() {
                             <h2 className="mt-3 font-serif text-4xl text-[#541B35]">
                                 About Hampi
                             </h2>
-
-                            <p className="mt-3 text-sm text-[#291522]/50">
-                                Wikipedia content retrieved through
-                                the Wikimedia API.
-                            </p>
 
                         </div>
 
@@ -1130,7 +1111,7 @@ export default function HampiPage() {
                 3D EXPERIENCE
                 ================================================= */}
 
-            <section className="border-t border-[#B08A4A]/30 px-8 py-16">
+            <section className="border-t border-[#B08A4A]/30 bg-[#FBF8F1] px-8 py-16">
 
                 <div className="mx-auto max-w-5xl text-center">
 

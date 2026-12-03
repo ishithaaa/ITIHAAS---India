@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
+import SignInArtworkBackdrop from "@/components/SignInArtworkBackdrop";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -106,28 +107,28 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+    <main className="heritage-page heritage-page--crimson min-h-screen bg-[#4A0D20] text-[#291522]">
 
       {/* =====================================================
                 NAVBAR
                ===================================================== */}
 
-      <header className="border-b border-[#291522]/15 bg-[#F5EFE3]">
+      <header className="border-b border-[#F1DECB]/15 bg-[#4A0D20]">
 
         <div className="mx-auto flex max-w-7xl items-center justify-between px-8 py-5">
 
           <Link
             href="/"
-            className="font-serif text-2xl tracking-[0.35em] text-[#541B35]"
+            className="font-serif text-2xl tracking-[0.35em] text-[#FFF7E8]"
           >
             ITIHAAS
           </Link>
 
           <Link
-            href="/"
-            className="text-sm text-[#541B35] transition-colors hover:text-[#B83268]"
+            href="/explore"
+            className="text-sm text-[#F1DECB]/80 transition-colors hover:text-[#FFF7E8]"
           >
-            ← Back to Home
+            Enter the archive →
           </Link>
 
         </div>
@@ -139,48 +140,46 @@ export default function LoginPage() {
                 AUTHENTICATION AREA
                ===================================================== */}
 
-      <section className="flex min-h-[calc(100vh-81px)] items-center justify-center px-6 py-16">
+      <section className="relative flex min-h-[calc(100vh-81px)] items-center justify-center overflow-hidden px-6 py-12 md:py-16">
 
-        <div className="grid w-full max-w-5xl overflow-hidden border border-[#291522]/10 bg-[#EFE5D5] shadow-2xl md:grid-cols-2">
+        <div className="absolute left-[-80px] top-24 h-72 w-72 rounded-full border border-[#EBCB9A]/10" />
+        <div className="absolute bottom-[-170px] right-[-100px] h-[420px] w-[420px] rounded-full border border-[#EBCB9A]/10" />
+
+        <div className="relative grid w-full max-w-6xl overflow-hidden border border-[#EBCB9A]/20 bg-[#EFE5D5] shadow-[0_30px_90px_rgba(20,0,7,0.38)] md:grid-cols-[1.08fr_0.92fr]">
 
 
           {/* =================================================
                         LEFT SIDE
                        ================================================= */}
 
-          <div className="relative hidden min-h-[650px] bg-[#541B35] md:block">
+          <div className="relative hidden min-h-[650px] overflow-hidden bg-[#4A0D20] md:block">
 
-            <div className="absolute inset-8 border border-[#F5EFE3]/25" />
+            <SignInArtworkBackdrop />
+            <div className="absolute inset-7 border border-[#EBCB9A]/25" />
+            <div className="absolute left-[-70px] top-28 h-44 w-44 rounded-full border border-[#EBCB9A]/10" />
+            <div className="absolute bottom-[-95px] right-[-70px] h-56 w-56 rounded-full border border-[#EBCB9A]/10" />
 
-            <div className="relative flex h-full flex-col justify-between p-14 text-[#F5EFE3]">
+            <div className="relative z-10 flex h-full flex-col justify-between p-14 text-[#F5EFE3]">
 
               <div>
 
-                <p className="text-xs uppercase tracking-[0.35em] text-[#C8B7C9]">
-                  The Archive
+                <p className="text-xs uppercase tracking-[0.38em] text-[#EBCB9A]">
+                  The living archive
                 </p>
 
-                <h2 className="mt-8 font-serif text-6xl leading-[0.95]">
+                <h2 className="mt-7 font-serif text-6xl leading-[0.94] text-[#FFF7E8]">
 
                   {mode === "signin" ? (
                     <>
-                      Your
+                      Your journey
                       <br />
-                      journey
-                      <br />
-                      begins
-                      <br />
-                      here.
+                      begins here.
                     </>
                   ) : (
                     <>
-                      Begin
+                      Begin your
                       <br />
-                      your
-                      <br />
-                      journey
-                      <br />
-                      here.
+                      journey here.
                     </>
                   )}
 
@@ -190,8 +189,7 @@ export default function LoginPage() {
 
 
               <div>
-
-                <p className="font-serif text-2xl italic text-[#E6B2C8]">
+                <p className="mt-4 font-serif text-2xl italic text-[#EBCB9A]">
                   India • History • Culture
                 </p>
 

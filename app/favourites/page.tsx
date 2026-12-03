@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
+import { fetchHeritageImage, type HeritageImage } from "@/lib/heritageImages";
+import { heritageSites } from "@/lib/heritageSites";
 
 type Favourite = {
     id: number;
@@ -17,6 +20,11 @@ export default function FavouritesPage() {
     const [loading, setLoading] = useState(true);
     const [removingId, setRemovingId] = useState<number | null>(null);
     const [errorMessage, setErrorMessage] = useState("");
+    const [siteImages, setSiteImages] = useState<Record<number, HeritageImage>>({});
+    const [imageStatus, setImageStatus] = useState<
+        Record<number, "loading" | "failed">
+    >({});
+    const requestedImages = useRef(new Set<number>());
 
     useEffect(() => {
         const supabase = createClient();
@@ -59,6 +67,71 @@ export default function FavouritesPage() {
         };
     }, [router]);
 
+    useEffect(() => {
+        const loadImages = async () => {
+            for (let i = 0; i < favourites.length; i += 4) {
+                const batch = favourites
+                    .slice(i, i + 4)
+                    .filter((favourite) => {
+                        if (requestedImages.current.has(favourite.id)) return false;
+                        requestedImages.current.add(favourite.id);
+                        return true;
+                    });
+
+                await Promise.all(
+                    batch.map(async (favourite) => {
+                        const site = heritageSites.find(
+                            (entry) =>
+                                entry.href === favourite.site_href ||
+                                entry.name === favourite.site_name
+                        );
+
+                        setImageStatus((current) => ({
+                            ...current,
+                            [favourite.id]: "loading",
+                        }));
+
+                        try {
+                            const image = await fetchHeritageImage(
+                                site?.name ?? favourite.site_name,
+                                site?.wikiTitle ?? favourite.site_name,
+                                site?.location ?? ""
+                            );
+
+                            if (image) {
+                                setSiteImages((current) => ({
+                                    ...current,
+                                    [favourite.id]: image,
+                                }));
+                                setImageStatus((current) => {
+                                    const updated = { ...current };
+                                    delete updated[favourite.id];
+                                    return updated;
+                                });
+                            } else {
+                                setImageStatus((current) => ({
+                                    ...current,
+                                    [favourite.id]: "failed",
+                                }));
+                            }
+                        } catch (imageError) {
+                            console.error(
+                                `Could not load image for ${favourite.site_name}:`,
+                                imageError
+                            );
+                            setImageStatus((current) => ({
+                                ...current,
+                                [favourite.id]: "failed",
+                            }));
+                        }
+                    })
+                );
+            }
+        };
+
+        void loadImages();
+    }, [favourites]);
+
     const removeFavourite = async (id: number) => {
         setRemovingId(id);
         setErrorMessage("");
@@ -83,7 +156,7 @@ export default function FavouritesPage() {
     };
 
     return (
-        <main className="favourites-page">
+        <main className="heritage-page heritage-page--crimson favourites-page">
             <header className="favourites-navbar">
                 <button
                     className="brand"
@@ -93,18 +166,19 @@ export default function FavouritesPage() {
                 </button>
 
                 <nav>
-                    <button onClick={() => router.push("/explore")}>
+                    <Link href="/explore">
                         Explore
-                    </button>
-                    <button onClick={() => router.push("/search")}>
+                    </Link>
+                    <Link href="/search">
                         Search
-                    </button>
-                    <button
+                    </Link>
+                    <Link
+                        href="/favourites"
                         className="active"
-                        onClick={() => router.push("/favourites")}
+                        aria-current="page"
                     >
                         Favourites
-                    </button>
+                    </Link>
                 </nav>
             </header>
 
@@ -173,14 +247,46 @@ export default function FavouritesPage() {
                                     key={favourite.id}
                                 >
                                     <div className="card-art">
-                                        <span className="card-monogram">
-                                            {favourite.site_name
-                                                .charAt(0)
-                                                .toUpperCase()}
-                                        </span>
-                                        <span className="card-caption">
-                                            INDIAN HERITAGE ARCHIVE
-                                        </span>
+                                        {siteImages[favourite.id] ? (
+                                            <img
+                                                className="card-image"
+                                                src={siteImages[favourite.id].url}
+                                                alt={favourite.site_name}
+                                                loading="lazy"
+                                                onError={() => {
+                                                    setSiteImages((current) => {
+                                                        const updated = { ...current };
+                                                        delete updated[favourite.id];
+                                                        return updated;
+                                                    });
+                                                    setImageStatus((current) => ({
+                                                        ...current,
+                                                        [favourite.id]: "failed",
+                                                    }));
+                                                }}
+                                            />
+                                        ) : (
+                                            <span className="card-image-status">
+                                                {imageStatus[favourite.id] === "loading"
+                                                    ? "Loading photo..."
+                                                    : imageStatus[favourite.id] === "failed"
+                                                      ? "Photo unavailable"
+                                                      : ""}
+                                            </span>
+                                        )}
+                                        {siteImages[favourite.id] && (
+                                            <a
+                                                className="card-caption"
+                                                href={siteImages[favourite.id].sourceUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                Photo: {siteImages[favourite.id].credit}
+                                                {siteImages[favourite.id].license
+                                                    ? ` · ${siteImages[favourite.id].license}`
+                                                    : ""}
+                                            </a>
+                                        )}
                                     </div>
 
                                     <div className="card-details">
@@ -234,8 +340,8 @@ export default function FavouritesPage() {
 
                 .favourites-page {
                     min-height: 100vh;
-                    background: #f5efe3;
-                    color: #291522;
+                    background-color: #4a0d20;
+                    color: #fff7e8;
                 }
 
                 .favourites-navbar {
@@ -244,17 +350,19 @@ export default function FavouritesPage() {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    border-bottom: 1px solid rgba(84, 27, 53, 0.2);
+                    border-bottom: 1px solid rgba(176, 138, 74, 0.35);
+                    background: transparent;
                 }
 
-                .favourites-navbar button {
+                .favourites-navbar button,
+                .favourites-navbar nav a {
                     cursor: pointer;
                 }
 
                 .favourites-navbar .brand {
                     border: none;
                     background: none;
-                    color: #541b35;
+                    color: #d5af62;
                     font-family: Georgia, serif;
                     font-size: 25px;
                     letter-spacing: 0.12em;
@@ -265,17 +373,16 @@ export default function FavouritesPage() {
                     gap: 30px;
                 }
 
-                .favourites-navbar nav button {
-                    border: none;
-                    background: none;
-                    color: #541b35;
+                .favourites-navbar nav a {
+                    color: #f5efe3;
                     font-size: 12px;
                     letter-spacing: 0.1em;
                     text-transform: uppercase;
+                    text-decoration: none;
                 }
 
                 .favourites-navbar nav .active {
-                    color: #b83268;
+                    color: #d5af62;
                 }
 
                 .favourites-header {
@@ -286,13 +393,14 @@ export default function FavouritesPage() {
                 }
 
                 .eyebrow {
-                    color: #b83268;
+                    color: #d5af62;
                     font-size: 10px;
                     letter-spacing: 0.25em;
                 }
 
                 .favourites-header h1 {
                     margin: 18px 0;
+                    color: #fff7e8;
                     font-family: Georgia, serif;
                     font-size: clamp(42px, 6vw, 66px);
                     font-weight: 400;
@@ -301,7 +409,7 @@ export default function FavouritesPage() {
                 .favourites-header p {
                     max-width: 570px;
                     margin: 0 auto;
-                    color: #806d75;
+                    color: rgba(245, 239, 227, 0.78);
                     font-size: 14px;
                     line-height: 1.9;
                 }
@@ -316,16 +424,19 @@ export default function FavouritesPage() {
                 .error-message {
                     margin-bottom: 25px;
                     padding: 15px 18px;
-                    border: 1px solid #9a493c;
-                    color: #9a493c;
+                    border: 1px solid rgba(176, 138, 74, 0.45);
+                    border-radius: 12px;
+                    background: #fbf8f1;
+                    color: #541b35;
                     font-size: 13px;
                 }
 
                 .status-message,
                 .empty-state {
                     padding: 65px 25px;
-                    border: 1px solid rgba(84, 27, 53, 0.17);
-                    background: rgba(200, 183, 201, 0.1);
+                    border: 1px solid rgba(176, 138, 74, 0.4);
+                    border-radius: 16px;
+                    background: #fbf8f1;
                     text-align: center;
                 }
 
@@ -347,6 +458,7 @@ export default function FavouritesPage() {
 
                 .empty-state h2 {
                     margin: 18px 0 10px;
+                    color: #541b35;
                     font-family: Georgia, serif;
                     font-size: 30px;
                     font-weight: 400;
@@ -368,18 +480,19 @@ export default function FavouritesPage() {
                     gap: 20px;
                     margin-bottom: 30px;
                     padding-bottom: 20px;
-                    border-bottom: 1px solid rgba(84, 27, 53, 0.2);
+                    border-bottom: 1px solid rgba(176, 138, 74, 0.4);
                 }
 
                 .collection-heading h2 {
                     margin: 10px 0 0;
+                    color: #fff7e8;
                     font-family: Georgia, serif;
                     font-size: 32px;
                     font-weight: 400;
                 }
 
                 .count {
-                    color: #806d75;
+                    color: rgba(245, 239, 227, 0.68);
                     font-size: 10px;
                     letter-spacing: 0.15em;
                 }
@@ -413,30 +526,39 @@ export default function FavouritesPage() {
                         #291522;
                 }
 
-                .card-art::before {
+                .card-image {
                     position: absolute;
-                    inset: 15px;
-                    border: 1px solid rgba(176, 138, 74, 0.5);
-                    content: "";
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
                 }
 
-                .card-monogram {
-                    color: #c8b7c9;
-                    font-family: Georgia, serif;
-                    font-size: 76px;
-                    opacity: 0.85;
+                .card-image-status {
+                    color: #f5efe3;
+                    font-size: 12px;
+                    letter-spacing: 0.08em;
                 }
 
                 .card-caption {
                     position: absolute;
-                    bottom: 25px;
+                    right: 12px;
+                    bottom: 12px;
+                    max-width: calc(100% - 24px);
+                    overflow: hidden;
+                    border-radius: 4px;
+                    background: rgba(41, 21, 34, 0.78);
                     color: #f5efe3;
+                    padding: 5px 8px;
                     font-size: 8px;
-                    letter-spacing: 0.2em;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    text-decoration: none;
                 }
 
                 .card-details {
                     padding: 24px 20px;
+                    color: #291522;
                 }
 
                 .saved-label {
@@ -515,7 +637,7 @@ export default function FavouritesPage() {
                         gap: 12px;
                     }
 
-                    .favourites-navbar nav button {
+                    .favourites-navbar nav a {
                         font-size: 9px;
                     }
 

@@ -19,6 +19,7 @@ export const indianStates: IndianState[] = [
   { id: "IN-JK", name: "Jammu and Kashmir", slug: "jammu-and-kashmir" },
   { id: "IN-KA", name: "Karnataka", slug: "karnataka" },
   { id: "IN-KL", name: "Kerala", slug: "kerala" },
+  { id: "IN-LA", name: "Ladakh", slug: "ladakh" },
   { id: "IN-MP", name: "Madhya Pradesh", slug: "madhya-pradesh" },
   { id: "IN-MH", name: "Maharashtra", slug: "maharashtra" },
   { id: "IN-MN", name: "Manipur", slug: "manipur" },

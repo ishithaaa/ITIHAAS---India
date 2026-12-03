@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase";
 import { heritageSites, HeritageSite } from "@/lib/heritageSites";
+import { fetchHeritageImage, type HeritageImage } from "@/lib/heritageImages";
 
 /* =========================================================
    HELPERS
@@ -185,20 +186,93 @@ function buildSections(scored: ScoredSite[], hasHistory: boolean): Section[] {
 function SiteCard({ item }: { item: ScoredSite }) {
     const { site, reasons } = item;
     const state = stateFrom(site.location);
+    const imageRef = useRef<HTMLDivElement>(null);
+    const [image, setImage] = useState<HeritageImage | null>(null);
+    const [imageStatus, setImageStatus] = useState<"loading" | "failed">("loading");
+
+    useEffect(() => {
+        let active = true;
+
+        const loadImage = async () => {
+            try {
+                const result = await fetchHeritageImage(
+                    site.name,
+                    site.wikiTitle,
+                    site.location
+                );
+
+                if (!active) return;
+                setImage(result);
+                if (!result) setImageStatus("failed");
+            } catch (imageError) {
+                console.error(`Could not load image for ${site.name}:`, imageError);
+                if (active) setImageStatus("failed");
+            }
+        };
+
+        const element = imageRef.current;
+        if (!element || typeof IntersectionObserver === "undefined") {
+            void loadImage();
+            return () => {
+                active = false;
+            };
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (!entries.some((entry) => entry.isIntersecting)) return;
+                observer.disconnect();
+                void loadImage();
+            },
+            { rootMargin: "200px" }
+        );
+        observer.observe(element);
+
+        return () => {
+            active = false;
+            observer.disconnect();
+        };
+    }, [site]);
 
     return (
         <article className="flex flex-col overflow-hidden rounded-2xl border border-[#B08A4A]/25 bg-[#FBF8F1] transition hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#541B35]/8">
 
-            {/* MONOGRAM */}
-            <div className="flex h-44 items-center justify-center bg-[#291522]/5 px-6">
-                <div className="text-center">
-                    <span className="font-serif text-6xl font-light text-[#541B35]/25">
-                        {site.name.charAt(0)}
-                    </span>
-                    <p className="mt-2 text-[9px] uppercase tracking-[0.25em] text-[#9A493C]">
-                        {state.toUpperCase()}
-                    </p>
-                </div>
+            <div
+                ref={imageRef}
+                className="relative h-44 overflow-hidden bg-[#291522]/10"
+            >
+                {image?.url || site.image ? (
+                    <img
+                        src={image?.url || site.image || ""}
+                        alt={site.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                        onError={() => {
+                            setImage(null);
+                            setImageStatus("failed");
+                        }}
+                    />
+                ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-[#541B35]/55">
+                        {imageStatus === "loading"
+                            ? "Loading photo..."
+                            : "Photo unavailable"}
+                    </div>
+                )}
+                {image?.url && (
+                    <a
+                        href={image.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="absolute bottom-3 right-3 max-w-[70%] truncate rounded bg-[#291522]/75 px-2 py-1 text-[9px] text-[#F5EFE3]"
+                    >
+                        Photo: {image.credit}
+                        {image.license ? ` · ${image.license}` : ""}
+                    </a>
+                )}
+                <span className="absolute bottom-3 left-3 rounded bg-[#291522]/65 px-2 py-1 text-[9px] uppercase tracking-[0.18em] text-[#F5EFE3]">
+                    {state}
+                </span>
             </div>
 
             {/* CONTENT */}
@@ -342,22 +416,22 @@ export default function RecommendationsPage() {
        ------------------------------------------------------- */
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson min-h-screen text-[#F5EFE3]">
 
             {/* NAVBAR */}
-            <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
-                    <Link href="/explore" className="font-serif text-2xl tracking-wide text-[#541B35]">
+                    <Link href="/explore" className="font-serif text-2xl tracking-wide text-[#D5AF62]">
                         ITIHAAS
                     </Link>
                     <div className="hidden items-center gap-8 md:flex">
-                        <Link href="/explore" className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]">Explore</Link>
-                        <Link href="/search" className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]">Search</Link>
-                        <Link href="/favourites" className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]">Favourites</Link>
-                        <span className="text-sm font-medium text-[#B83268]">Recommendations</span>
-                        <Link href="/assistant" className="text-sm font-medium text-[#291522]/60 transition-colors hover:text-[#B83268]">Assistant</Link>
+                        <Link href="/explore" className="text-sm font-medium text-[#F5EFE3]/80 transition-colors hover:text-[#D5AF62]">Explore</Link>
+                        <Link href="/search" className="text-sm font-medium text-[#F5EFE3]/80 transition-colors hover:text-[#D5AF62]">Search</Link>
+                        <Link href="/favourites" className="text-sm font-medium text-[#F5EFE3]/80 transition-colors hover:text-[#D5AF62]">Favourites</Link>
+                        <span className="text-sm font-medium text-[#D5AF62]">Recommendations</span>
+                        <Link href="/assistant" className="text-sm font-medium text-[#F5EFE3]/80 transition-colors hover:text-[#D5AF62]">Assistant</Link>
                     </div>
-                    <Link href="/login" className="rounded-full border border-[#541B35]/20 px-5 py-2 text-sm text-[#541B35] transition hover:border-[#B83268] hover:text-[#B83268]">
+                    <Link href="/login" className="rounded-full border border-[#D5AF62]/50 px-5 py-2 text-sm text-[#D5AF62] transition hover:border-[#D5AF62] hover:text-[#FFF7E8]">
                         Logout
                     </Link>
                 </div>
@@ -365,13 +439,13 @@ export default function RecommendationsPage() {
 
             {/* HEADER */}
             <section className="mx-auto max-w-4xl px-8 pb-12 pt-16 text-center">
-                <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">
+                <p className="text-xs uppercase tracking-[0.3em] text-[#D5AF62]">
                     {hasHistory ? "Personalised for you" : "Curated for your journey"}
                 </p>
-                <h1 className="mt-4 font-serif text-5xl text-[#541B35] md:text-6xl">
+                <h1 className="mt-4 font-serif text-5xl text-[#FFF7E8] md:text-6xl">
                     {hasHistory ? "Your Recommendations" : "Discover Something New"}
                 </h1>
-                <p className="mx-auto mt-5 max-w-xl text-base leading-8 text-[#291522]/60">
+                <p className="mx-auto mt-5 max-w-xl text-base leading-8 text-[#F5EFE3]/75">
                     {hasHistory
                         ? "Based on the monuments you've visited and saved, here's what India's heritage archive has in store for you next."
                         : "Start exploring heritage sites and your recommendations will personalise to your interests."}
@@ -382,23 +456,23 @@ export default function RecommendationsPage() {
             <div className="mx-auto max-w-7xl px-8 pb-24">
 
                 {errorMessage && (
-                    <div className="mb-8 rounded-2xl border border-[#9A493C]/30 bg-[#9A493C]/5 p-6 text-center text-sm text-[#541B35]">
+                    <div className="mb-8 rounded-2xl border border-[#9A493C]/30 bg-[#FBF8F1] p-6 text-center text-sm text-[#541B35]">
                         {errorMessage}
                     </div>
                 )}
 
                 {loading ? (
                     <div className="py-24 text-center">
-                        <p className="text-sm text-[#291522]/50">
+                        <p className="text-sm text-[#F5EFE3]/70">
                             Personalising your recommendations...
                         </p>
                     </div>
                 ) : allExplored ? (
                     <div className="py-24 text-center">
-                        <p className="font-serif text-2xl text-[#541B35]">
+                        <p className="font-serif text-2xl text-[#FFF7E8]">
                             You&apos;ve explored everything!
                         </p>
-                        <p className="mt-3 text-sm text-[#291522]/60">
+                        <p className="mt-3 text-sm text-[#F5EFE3]/70">
                             All available sites are in your history. Keep an eye out as the archive grows.
                         </p>
                         <Link href="/search" className="mt-8 inline-block rounded-full bg-[#541B35] px-7 py-3 text-sm text-white hover:bg-[#B83268]">
@@ -411,16 +485,16 @@ export default function RecommendationsPage() {
                             <div key={section.label}>
 
                                 {/* SECTION HEADER */}
-                                <div className="mb-8 flex items-end justify-between border-b border-[#B08A4A]/25 pb-5">
+                                <div className="mb-8 flex items-end justify-between border-b border-[#B08A4A]/40 pb-5">
                                     <div>
-                                        <p className="text-[10px] uppercase tracking-[0.3em] text-[#9A493C]">
+                                        <p className="text-[10px] uppercase tracking-[0.3em] text-[#D5AF62]">
                                             {section.eyebrow}
                                         </p>
-                                        <h2 className="mt-2 font-serif text-3xl text-[#541B35]">
+                                        <h2 className="mt-2 font-serif text-3xl text-[#FFF7E8]">
                                             {section.label}
                                         </h2>
                                     </div>
-                                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#291522]/40">
+                                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#F5EFE3]/60">
                                         {section.sites.length} site{section.sites.length !== 1 ? "s" : ""}
                                     </span>
                                 </div>
@@ -439,7 +513,7 @@ export default function RecommendationsPage() {
             </div>
 
             {/* FOOTER */}
-            <footer className="border-t border-[#B08A4A]/30 px-8 py-8 text-center text-sm text-[#291522]/60">
+            <footer className="border-t border-[#B08A4A]/30 px-8 py-8 text-center text-sm text-[#F5EFE3]/70">
                 ITIHAAS — Interactive Technology for Indian Heritage Archive and Exploration System
             </footer>
 

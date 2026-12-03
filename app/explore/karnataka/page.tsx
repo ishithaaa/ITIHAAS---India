@@ -4,11 +4,52 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { heritageSites } from "@/lib/heritageSites";
+import { fetchHeritageImage, type HeritageImage } from "@/lib/heritageImages";
+
+// Only Karnataka sites
+const karnatakaSites = heritageSites.filter((s) =>
+    s.location.toLowerCase().includes("karnataka") ||
+    s.stateName === "Karnataka"
+);
+
+/** Fetch images in small batches to avoid rate-limiting */
+async function fetchImagesInBatches(
+    sites: typeof karnatakaSites,
+    onBatch: (results: Record<string, HeritageImage>) => void,
+    batchSize = 6
+) {
+    for (let i = 0; i < sites.length; i += batchSize) {
+        const batch = sites.slice(i, i + batchSize);
+        const results: Record<string, HeritageImage> = {};
+
+        await Promise.all(
+            batch.map(async (site) => {
+                try {
+                    const image = await fetchHeritageImage(
+                        site.name,
+                        site.wikiTitle,
+                        site.location
+                    );
+
+                    if (image) results[site.name] = image;
+                } catch (error) {
+                    console.error(`Could not load image for ${site.name}:`, error);
+                }
+            })
+        );
+
+        onBatch(results);
+
+        // small pause between batches to be kind to the API
+        if (i + batchSize < sites.length) {
+            await new Promise((r) => setTimeout(r, 300));
+        }
+    }
+}
 
 export default function KarnatakaPage() {
     const router = useRouter();
-
-    const [images, setImages] = useState<Record<string, string>>({});
+    const [images, setImages] = useState<Record<string, HeritageImage>>({});
     const [imageLoading, setImageLoading] = useState(true);
 
     // =========================
@@ -16,92 +57,30 @@ export default function KarnatakaPage() {
     // =========================
 
     useEffect(() => {
-        const fetchImages = async () => {
-            const imageResults: Record<string, string> = {};
+        let cancelled = false;
 
-            await Promise.all(
-                heritageSites.map(async (site) => {
-                    try {
-                        // FIRST: Search Wikimedia Commons
-                        const commonsParams = new URLSearchParams({
-                            action: "query",
-                            generator: "search",
-                            gsrsearch: site.name,
-                            gsrnamespace: "6",
-                            gsrlimit: "5",
-                            prop: "imageinfo",
-                            iiprop: "url",
-                            iiurlwidth: "800",
-                            format: "json",
-                            origin: "*",
-                        });
+        fetchImagesInBatches(karnatakaSites, (batch) => {
+            if (!cancelled) setImages((prev) => ({ ...prev, ...batch }));
+        }).finally(() => {
+            if (!cancelled) setImageLoading(false);
+        });
 
-                        const commonsResponse = await fetch(
-                            `https://commons.wikimedia.org/w/api.php?${commonsParams}`
-                        );
-
-                        if (commonsResponse.ok) {
-                            const commonsData = await commonsResponse.json();
-
-                            const pages = Object.values(
-                                commonsData.query?.pages || {}
-                            ) as any[];
-
-                            const image = pages.find(
-                                (page) => page.imageinfo?.[0]?.thumburl
-                            );
-
-                            if (image) {
-                                imageResults[site.name] =
-                                    image.imageinfo[0].thumburl;
-                                return;
-                            }
-                        }
-
-                        // SECOND: Fallback to Wikipedia
-                        const wikiResponse = await fetch(
-                            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
-                                site.wikiTitle
-                            )}`
-                        );
-
-                        if (wikiResponse.ok) {
-                            const wikiData = await wikiResponse.json();
-
-                            if (wikiData.thumbnail?.source) {
-                                imageResults[site.name] =
-                                    wikiData.thumbnail.source;
-                            }
-                        }
-                    } catch (error) {
-                        console.error(
-                            `Could not load image for ${site.name}`,
-                            error
-                        );
-                    }
-                })
-            );
-
-            setImages(imageResults);
-            setImageLoading(false);
-        };
-
-        fetchImages();
+        return () => { cancelled = true; };
     }, []);
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson min-h-screen text-[#F5EFE3]">
 
             {/* =========================
                 NAVBAR
             ========================= */}
 
-            <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
 
                     <Link
                         href="/explore"
-                        className="font-serif text-2xl tracking-wide text-[#541B35]"
+                        className="font-serif text-2xl tracking-wide text-[#D5AF62]"
                     >
                         ITIHAAS
                     </Link>
@@ -110,14 +89,14 @@ export default function KarnatakaPage() {
 
                         <Link
                             href="/explore"
-                            className="text-sm text-[#541B35] transition hover:text-[#B83268]"
+                            className="text-sm text-[#F5EFE3]/80 transition hover:text-[#D5AF62]"
                         >
                             ← India
                         </Link>
 
                         <Link
                             href="/"
-                            className="hidden text-sm text-[#291522]/60 transition hover:text-[#B83268] sm:block"
+                            className="hidden text-sm text-[#F5EFE3]/70 transition hover:text-[#D5AF62] sm:block"
                         >
                             Home
                         </Link>
@@ -134,17 +113,17 @@ export default function KarnatakaPage() {
             <section className="px-6 pb-12 pt-14">
                 <div className="mx-auto max-w-7xl">
 
-                    <div className="mb-5 flex items-center gap-3 text-xs uppercase tracking-[0.25em] text-[#B83268]">
+                    <div className="mb-5 flex items-center gap-3 text-xs uppercase tracking-[0.25em] text-[#D5AF62]">
                         <span>India</span>
                         <span className="text-[#B08A4A]">/</span>
                         <span>Karnataka</span>
                     </div>
 
-                    <h1 className="max-w-4xl font-serif text-5xl leading-tight text-[#291522] md:text-7xl">
+                    <h1 className="max-w-4xl font-serif text-5xl leading-tight text-[#F5EFE3] md:text-7xl">
                         Heritage of Karnataka
                     </h1>
 
-                    <p className="mt-6 max-w-3xl text-base leading-8 text-[#291522]/60">
+                    <p className="mt-6 max-w-3xl text-base leading-8 text-[#F5EFE3]/75">
                         Explore the monuments, temples and historic landscapes
                         that reflect Karnataka&apos;s rich architectural and
                         cultural history.
@@ -165,17 +144,17 @@ export default function KarnatakaPage() {
                     <div className="mb-8 flex items-end justify-between">
 
                         <div>
-                            <p className="text-xs uppercase tracking-[0.25em] text-[#541B35]">
+                            <p className="text-xs uppercase tracking-[0.25em] text-[#D5AF62]">
                                 The Archive
                             </p>
 
-                            <h2 className="mt-2 font-serif text-3xl text-[#291522]">
+                            <h2 className="mt-2 font-serif text-3xl text-[#F5EFE3]">
                                 Explore Heritage Sites
                             </h2>
                         </div>
 
-                        <p className="hidden text-sm text-[#291522]/40 md:block">
-                            {heritageSites.length} featured sites
+                        <p                         className="hidden text-sm text-[#F5EFE3]/55 md:block">
+                            {karnatakaSites.length} featured sites
                         </p>
 
                     </div>
@@ -188,11 +167,11 @@ export default function KarnatakaPage() {
 
                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
 
-                        {heritageSites.map((site) => (
+                        {karnatakaSites.map((site) => (
 
                             <article
                                 key={site.name}
-                                className="group overflow-hidden rounded-xl border border-[#B08A4A]/25 bg-white/35 transition duration-300 hover:-translate-y-1 hover:border-[#B83268]/40 hover:shadow-lg"
+                                className="group overflow-hidden rounded-xl border border-[#B08A4A]/40 bg-[#F5EFE3] text-[#291522] transition duration-300 hover:-translate-y-1 hover:border-[#B83268]/60 hover:shadow-lg"
                             >
 
                                 {/* IMAGE */}
@@ -205,11 +184,18 @@ export default function KarnatakaPage() {
                                                 Loading...
                                             </p>
                                         </div>
-                                    ) : images[site.name] ? (
+                                    ) : images[site.name]?.url ? (
                                         <img
-                                            src={images[site.name]}
+                                            src={images[site.name].url}
                                             alt={site.name}
                                             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                                            onError={() => {
+                                                setImages((current) => {
+                                                    const updated = { ...current };
+                                                    delete updated[site.name];
+                                                    return updated;
+                                                });
+                                            }}
                                         />
                                     ) : (
                                         <div className="flex h-full items-center justify-center">
@@ -220,6 +206,20 @@ export default function KarnatakaPage() {
                                     )}
 
                                     <div className="absolute inset-0 bg-gradient-to-t from-[#291522]/60 via-transparent to-transparent" />
+
+                                    {images[site.name] && (
+                                        <a
+                                            href={images[site.name].sourceUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="absolute bottom-3 right-3 max-w-[65%] truncate rounded bg-[#291522]/70 px-2 py-1 text-[9px] text-[#F5EFE3]/80 hover:text-white"
+                                        >
+                                            Photo: {images[site.name].credit}
+                                            {images[site.name].license
+                                                ? ` · ${images[site.name].license}`
+                                                : ""}
+                                        </a>
+                                    )}
 
                                     <div className="absolute bottom-4 left-4">
 

@@ -32,14 +32,12 @@ function cleanWikiHtml(rawHtml: string): string {
             if (attr.name.toLowerCase().startsWith("on")) el.removeAttribute(attr.name);
         });
     });
+    doc.querySelectorAll(".reference, .mw-ref, sup.Inline-Template").forEach(
+        (citation) => citation.remove()
+    );
+
     doc.querySelectorAll("a").forEach((a) => {
-        const href = a.getAttribute("href");
-        if (!href) return;
-        if (href.startsWith("//")) a.setAttribute("href", `https:${href}`);
-        const finalHref = a.getAttribute("href") || "";
-        if (finalHref.startsWith("http://") || finalHref.startsWith("https://")) {
-            a.setAttribute("target", "_blank"); a.setAttribute("rel", "noreferrer noopener");
-        }
+        a.replaceWith(...Array.from(a.childNodes));
     });
     const heading = doc.querySelector("#firstHeading, .mw-first-heading");
     if (heading) heading.remove();
@@ -150,10 +148,10 @@ export default function PattadakalPage() {
     }, []);
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson site-detail-page min-h-screen text-[#F5EFE3]">
 
             {/* NAVBAR */}
-            <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
                     <Link href="/explore" className="font-serif text-2xl tracking-wide text-[#541B35]">ITIHAAS</Link>
                     <div className="hidden items-center gap-8 md:flex">
@@ -189,7 +187,7 @@ export default function PattadakalPage() {
                             <p className="mt-2 font-serif text-3xl">Chalukya Heritage</p>
                         </div>
                     </div>
-                    <div>
+                    <div className="site-detail-copy">
                         <p className="text-sm uppercase tracking-[0.3em] text-[#9A493C]">Heritage Archive</p>
                         <h1 className="mt-4 font-serif text-6xl leading-tight text-[#541B35]">Pattadakal</h1>
                         <p className="mt-5 text-lg leading-8 text-[#291522]/70">
@@ -218,8 +216,8 @@ export default function PattadakalPage() {
             </section>
 
             {/* LOCATION */}
-            <section className="border-y border-[#B08A4A]/30 bg-[#FBF8F1]">
-                <div className="mx-auto max-w-7xl px-8 py-16">
+            <section className="border-y border-[#B08A4A]/30">
+                <div className="mx-auto my-8 max-w-7xl rounded-2xl bg-[#FBF8F1] px-8 py-16">
                     <div className="mb-10">
                         <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">Location</p>
                         <h2 className="mt-3 font-serif text-4xl text-[#541B35]">Where is Pattadakal?</h2>
@@ -252,13 +250,12 @@ export default function PattadakalPage() {
             </section>
 
             {/* MAIN READING AREA */}
-            <section className="bg-[#FBF8F1]">
+            <section>
                 <div className="mx-auto grid max-w-7xl gap-12 px-8 py-16 lg:grid-cols-[minmax(0,1fr)_390px]">
-                    <article>
+                    <article className="rounded-2xl bg-[#FBF8F1] p-8">
                         <div className="mb-10">
                             <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">Heritage Documentation</p>
                             <h2 className="mt-3 font-serif text-4xl text-[#541B35]">About Pattadakal</h2>
-                            <p className="mt-3 text-sm text-[#291522]/50">Wikipedia content retrieved through the Wikimedia API.</p>
                         </div>
                         {loading && <div className="rounded-2xl border border-[#B08A4A]/30 p-8"><p className="text-[#291522]/60">Loading the heritage archive...</p></div>}
                         {error && <div className="rounded-2xl border border-[#9A493C]/40 bg-[#9A493C]/5 p-8"><p className="text-[#541B35]">{error}</p></div>}
@@ -320,7 +317,7 @@ export default function PattadakalPage() {
             </section>
 
             {/* 3D PLACEHOLDER */}
-            <section className="border-t border-[#B08A4A]/30 px-8 py-16">
+            <section className="border-t border-[#B08A4A]/30 bg-[#FBF8F1] px-8 py-16">
                 <div className="mx-auto max-w-5xl text-center">
                     <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">Interactive Experience</p>
                     <h2 className="mt-3 font-serif text-4xl text-[#541B35]">Explore Pattadakal in 3D</h2>

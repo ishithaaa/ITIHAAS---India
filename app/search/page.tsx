@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
+import { fetchHeritageImage, type HeritageImage } from "@/lib/heritageImages";
 
 import { heritageSites as catalogue } from "@/lib/heritageSites";
 
 type HeritageSite = {
     name: string;
     state: string;
+    location: string;
     period: string;
     description: string;
     image: string;
@@ -19,6 +22,7 @@ type HeritageSite = {
 const heritageSites: HeritageSite[] = catalogue.map((site) => ({
     name: site.name,
     state: site.location.split(",").slice(-1)[0].trim(),
+    location: site.location,
     period: site.period || "HISTORIC PERIOD",
     description: site.description,
     image: "",
@@ -31,47 +35,11 @@ export default function SearchPage() {
     const supabase = createClient();
 
     const [query, setQuery] = useState("");
-    const [siteImages, setSiteImages] = useState<Record<string, string>>({});
-    useEffect(() => {
-        let cancelled = false;
-
-        const loadImages = async () => {
-            const entries = await Promise.all(
-                heritageSites.slice(0, 24).map(async (site) => {
-                    try {
-                        const title = site.wikiTitle.replace(/ /g, "_");
-
-                        const response = await fetch(
-                            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`
-                        );
-
-                        if (!response.ok) {
-                            return [site.name, site.image] as const;
-                        }
-
-                        const data = await response.json();
-
-                        return [
-                            site.name,
-                            data.thumbnail?.source || site.image,
-                        ] as const;
-                    } catch {
-                        return [site.name, site.image] as const;
-                    }
-                })
-            );
-
-            if (!cancelled) {
-                setSiteImages(Object.fromEntries(entries));
-            }
-        };
-
-        loadImages();
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+    const [siteImages, setSiteImages] = useState<Record<string, HeritageImage>>({});
+    const [loadingImages, setLoadingImages] = useState<Record<string, boolean>>({});
+    const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+    const resultsGridRef = useRef<HTMLDivElement>(null);
+    const requestedImages = useRef(new Set<string>());
 
     useEffect(() => {
         const checkAuth = async () => {
@@ -99,8 +67,80 @@ export default function SearchPage() {
         );
     }, [query]);
 
+    useEffect(() => {
+        const grid = resultsGridRef.current;
+        if (!grid) return;
+
+        const loadImage = async (
+            siteName: string,
+            wikiTitle: string,
+            location: string
+        ) => {
+            if (requestedImages.current.has(siteName)) return;
+            requestedImages.current.add(siteName);
+            setLoadingImages((current) => ({ ...current, [siteName]: true }));
+
+            try {
+                const image = await fetchHeritageImage(
+                    siteName,
+                    wikiTitle,
+                    location
+                );
+
+                if (image) {
+                    setSiteImages((current) => ({ ...current, [siteName]: image }));
+                } else {
+                    setFailedImages((current) => ({ ...current, [siteName]: true }));
+                }
+            } catch (imageError) {
+                console.error(`Could not load image for ${siteName}:`, imageError);
+                setFailedImages((current) => ({ ...current, [siteName]: true }));
+            } finally {
+                setLoadingImages((current) => ({ ...current, [siteName]: false }));
+            }
+        };
+
+        const loadVisibleImages = () => {
+            results.slice(0, 24).forEach((site) => {
+                void loadImage(site.name, site.wikiTitle, site.location);
+            });
+        };
+
+        if (typeof IntersectionObserver === "undefined") {
+            loadVisibleImages();
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+
+                    const element = entry.target as HTMLElement;
+                    const { siteName, wikiTitle, location } = element.dataset;
+
+                    observer.unobserve(element);
+                    if (siteName && wikiTitle && location) {
+                        void loadImage(siteName, wikiTitle, location);
+                    }
+                });
+            },
+            { rootMargin: "200px" }
+        );
+
+        grid.querySelectorAll<HTMLElement>(
+            "[data-site-name][data-wiki-title][data-location]"
+        ).forEach((element) => {
+            if (!requestedImages.current.has(element.dataset.siteName ?? "")) {
+                observer.observe(element);
+            }
+        });
+
+        return () => observer.disconnect();
+    }, [results]);
+
     return (
-        <main className="search-page">
+        <main className="heritage-page heritage-page--crimson search-page">
 
             {/* NAVBAR */}
             <header className="search-navbar">
@@ -113,21 +153,21 @@ export default function SearchPage() {
                 </button>
 
                 <nav>
-                    <button onClick={() => router.push("/explore")}>
+                    <Link href="/explore">
                         Explore
-                    </button>
+                    </Link>
 
-                    <button>
+                    <Link href="/favourites">
                         Favourites
-                    </button>
+                    </Link>
 
-                    <button>
+                    <Link href="/recommendations">
                         Recommendations
-                    </button>
+                    </Link>
 
-                    <button>
+                    <Link href="/assistant">
                         Assistant
-                    </button>
+                    </Link>
                 </nav>
 
             </header>
@@ -203,7 +243,7 @@ export default function SearchPage() {
 
                 {results.length > 0 ? (
 
-                    <div className="results-grid">
+                    <div className="results-grid" ref={resultsGridRef}>
 
                         {results.map((site) => (
 
@@ -213,18 +253,56 @@ export default function SearchPage() {
                                 onClick={() => router.push(site.href)}
                             >
 
-                                <div className="card-image">
+                                <div
+                                    className="card-image"
+                                    data-site-name={site.name}
+                                    data-wiki-title={site.wikiTitle}
+                                    data-location={site.location}
+                                >
 
-                                    {(siteImages[site.name] || site.image) ? (
+                                    {(siteImages[site.name]?.url || site.image) ? (
                                         <img
-                                            src={siteImages[site.name] || site.image}
+                                            src={siteImages[site.name]?.url || site.image}
                                             alt={site.name}
+                                            loading="lazy"
+                                            onError={() => {
+                                                setSiteImages((current) => {
+                                                    const updated = { ...current };
+                                                    delete updated[site.name];
+                                                    return updated;
+                                                });
+                                                setFailedImages((current) => ({
+                                                    ...current,
+                                                    [site.name]: true,
+                                                }));
+                                            }}
                                         />
                                     ) : (
-                                        <div className="card-image-placeholder" aria-label={site.name} />
+                                        <div className="card-image-placeholder" aria-label={site.name}>
+                                            {loadingImages[site.name]
+                                                ? "Loading image..."
+                                                : failedImages[site.name]
+                                                    ? "Image unavailable"
+                                                    : "Image loads as you scroll"}
+                                        </div>
                                     )}
 
                                     <div className="card-overlay" />
+
+                                    {siteImages[site.name] && (
+                                        <a
+                                            className="image-credit"
+                                            href={siteImages[site.name].sourceUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(event) => event.stopPropagation()}
+                                        >
+                                            Photo: {siteImages[site.name].credit}
+                                            {siteImages[site.name].license
+                                                ? ` · ${siteImages[site.name].license}`
+                                                : ""}
+                                        </a>
+                                    )}
 
                                     <span className="state-label">
                                         {site.state.toUpperCase()}
@@ -322,13 +400,14 @@ export default function SearchPage() {
 
                 body {
                     margin: 0;
-                    background: #f5efe3;
-                    color: #291522;
+                    background: #4a0d20;
+                    color: #fff7e8;
                 }
 
                 .search-page {
                     min-height: 100vh;
-                    background: #f5efe3;
+                    background-color: #4a0d20;
+                    color: #fff7e8;
                 }
 
                 /* NAVBAR */
@@ -339,13 +418,14 @@ export default function SearchPage() {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    border-bottom: 1px solid rgba(84, 27, 53, 0.2);
+                    border-bottom: 1px solid rgba(176, 138, 74, 0.35);
+                    background: transparent;
                 }
 
                 .brand {
                     border: none;
                     background: none;
-                    color: #541b35;
+                    color: #d5af62;
                     font-family: Georgia, serif;
                     font-size: 25px;
                     letter-spacing: 0.12em;
@@ -357,13 +437,12 @@ export default function SearchPage() {
                     gap: 30px;
                 }
 
-                .search-navbar nav button {
-                    border: none;
-                    background: none;
-                    color: #541b35;
+                .search-navbar nav a {
+                    color: #f5efe3;
                     font-size: 12px;
                     letter-spacing: 0.1em;
                     text-transform: uppercase;
+                    text-decoration: none;
                     cursor: pointer;
                 }
 
@@ -377,14 +456,14 @@ export default function SearchPage() {
                 }
 
                 .header-label {
-                    color: #b83268;
+                    color: #d5af62;
                     font-size: 10px;
                     letter-spacing: 0.3em;
                 }
 
                 .search-header h1 {
                     margin: 16px 0 15px;
-                    color: #291522;
+                    color: #fff7e8;
                     font-family: Georgia, serif;
                     font-size: clamp(42px, 6vw, 68px);
                     font-weight: 400;
@@ -393,7 +472,7 @@ export default function SearchPage() {
                 .search-header p {
                     max-width: 620px;
                     margin: 0 auto;
-                    color: #806d75;
+                    color: rgba(245, 239, 227, 0.78);
                     font-size: 15px;
                     line-height: 1.8;
                 }
@@ -407,16 +486,16 @@ export default function SearchPage() {
                     display: flex;
                     align-items: center;
                     margin: 45px auto 0;
-                    border: 1px solid rgba(84, 27, 53, 0.35);
+                    border: 1px solid rgba(176, 138, 74, 0.55);
                     border-radius: 4px;
-                    background: rgba(255, 255, 255, 0.4);
+                    background: #f5efe3;
                     transition: border-color 0.2s ease,
                         box-shadow 0.2s ease;
                 }
 
                 .search-box:focus-within {
-                    border-color: #b83268;
-                    box-shadow: 0 8px 30px rgba(84, 27, 53, 0.08);
+                    border-color: #d5af62;
+                    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
                 }
 
                 .search-icon {
@@ -470,25 +549,25 @@ export default function SearchPage() {
                     gap: 20px;
                     margin-bottom: 30px;
                     padding-bottom: 20px;
-                    border-bottom: 1px solid rgba(84, 27, 53, 0.2);
+                    border-bottom: 1px solid rgba(176, 138, 74, 0.4);
                 }
 
                 .results-heading span {
-                    color: #b83268;
+                    color: #d5af62;
                     font-size: 10px;
                     letter-spacing: 0.25em;
                 }
 
                 .results-heading h2 {
                     margin: 8px 0 0;
-                    color: #291522;
+                    color: #fff7e8;
                     font-family: Georgia, serif;
                     font-size: 30px;
                     font-weight: 400;
                 }
 
                 .result-count {
-                    color: #806d75;
+                    color: rgba(245, 239, 227, 0.78);
                     font-size: 12px;
                 }
 
@@ -502,7 +581,7 @@ export default function SearchPage() {
 
                 .heritage-card {
                     overflow: hidden;
-                    border: 1px solid rgba(84, 27, 53, 0.18);
+                    border: 1px solid rgba(176, 138, 74, 0.35);
                     border-radius: 15px;
                     background: #f8f2e8;
                     cursor: pointer;
@@ -527,6 +606,33 @@ export default function SearchPage() {
                     object-fit: cover;
                     display: block;
                     transition: transform 0.4s ease;
+                }
+
+                .card-image-placeholder {
+                    width: 100%;
+                    height: 100%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    background: linear-gradient(145deg, #e9e1e3, #b5a5aa);
+                    color: rgba(84, 27, 53, 0.55);
+                    font-size: 12px;
+                }
+
+                .image-credit {
+                    position: absolute;
+                    right: 12px;
+                    bottom: 12px;
+                    z-index: 1;
+                    max-width: 65%;
+                    overflow: hidden;
+                    border-radius: 4px;
+                    background: rgba(41, 21, 34, 0.72);
+                    padding: 5px 7px;
+                    color: #f5efe3;
+                    font-size: 9px;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
                 }
 
                 .heritage-card:hover .card-image img {
@@ -597,8 +703,9 @@ export default function SearchPage() {
                 .empty-state {
                     padding: 90px 20px;
                     text-align: center;
-                    border: 1px solid rgba(84, 27, 53, 0.15);
-                    background: rgba(200, 183, 201, 0.12);
+                    border: 1px solid rgba(176, 138, 74, 0.4);
+                    border-radius: 16px;
+                    background: #fbf8f1;
                 }
 
                 .empty-symbol {

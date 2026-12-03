@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import { createClient } from "@/lib/supabase";
 import { heritageSites } from "@/lib/heritageSites";
+import { fetchHeritageImage, type HeritageImage } from "@/lib/heritageImages";
 import { trackView } from "@/lib/trackView";
 
 /* =========================================================
@@ -17,6 +18,7 @@ type WikiSummary = {
     description?: string;
     extract?: string;
     thumbnail?: { source?: string };
+    originalimage?: { source?: string };
     content_urls?: { desktop?: { page?: string } };
 };
 
@@ -221,18 +223,14 @@ function cleanWikiHtml(rawHtml: string): string {
         });
     });
 
+    doc
+        .querySelectorAll(
+            ".reference, .mw-ref, sup.Inline-Template, .navbar, .mw-editsection"
+        )
+        .forEach((element) => element.remove());
+
     doc.querySelectorAll("a").forEach((anchor) => {
-        const href = anchor.getAttribute("href");
-        if (!href) return;
-        if (href.startsWith("//")) anchor.setAttribute("href", `https:${href}`);
-        const finalHref = anchor.getAttribute("href") || "";
-        if (
-            finalHref.startsWith("http://") ||
-            finalHref.startsWith("https://")
-        ) {
-            anchor.setAttribute("target", "_blank");
-            anchor.setAttribute("rel", "noreferrer noopener");
-        }
+        anchor.replaceWith(...Array.from(anchor.childNodes));
     });
 
     doc.querySelector("#firstHeading, .mw-first-heading")?.remove();
@@ -360,7 +358,7 @@ function Fact({
 }
 
 /* =========================================================
-   STATE CENTER COORDINATES (all 28 states)
+   STATE/UT CENTER COORDINATES
    ========================================================= */
 
 const STATE_CENTERS: Record<string, [number, number]> = {
@@ -376,6 +374,7 @@ const STATE_CENTERS: Record<string, [number, number]> = {
     jharkhand: [23.6102, 85.2799],
     karnataka: [15.3173, 75.7139],
     kerala: [10.8505, 76.2711],
+    ladakh: [34.1526, 77.5771],
     "madhya pradesh": [22.9734, 78.6569],
     maharashtra: [19.7515, 75.7139],
     manipur: [24.6637, 93.9063],
@@ -418,6 +417,8 @@ export default function HeritageArchivePage() {
     const [favouriteMessage, setFavouriteMessage] = useState("");
 
     const [summary, setSummary] = useState<WikiSummary | null>(null);
+    const [fallbackImage, setFallbackImage] = useState<HeritageImage | null>(null);
+    const [fallbackImageLoading, setFallbackImageLoading] = useState(false);
     const [article, setArticle] = useState<WikiArticle | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -523,12 +524,32 @@ export default function HeritageArchivePage() {
 
     useEffect(() => {
         if (!site) return;
+        let cancelled = false;
+        const wikiTitle = site.wikiTitle || site.name;
 
         async function loadWikipedia() {
-            const wikiTitle = site!.wikiTitle || site!.name;
+            const loadFallbackImage = () => {
+                setFallbackImage(null);
+                setFallbackImageLoading(true);
+                void fetchHeritageImage(site!.name, wikiTitle, site!.location)
+                    .then((image) => {
+                        if (!cancelled) setFallbackImage(image);
+                    })
+                    .catch((imageError) => {
+                        if (!cancelled) {
+                            console.warn(
+                                `Could not load a fallback image for ${site!.name}:`,
+                                imageError
+                            );
+                        }
+                    })
+                    .finally(() => {
+                        if (!cancelled) setFallbackImageLoading(false);
+                    });
+            };
 
             try {
-                const [summaryResponse, articleResponse] = await Promise.all([
+                const [summaryResult, articleResult] = await Promise.allSettled([
                     fetch(
                         `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
                             wikiTitle
@@ -541,32 +562,91 @@ export default function HeritageArchivePage() {
                     ),
                 ]);
 
-                if (!summaryResponse.ok || !articleResponse.ok)
-                    throw new Error("Unable to load Wikipedia content.");
+                const failures: string[] = [];
+                const reportFailure = (
+                    source: string,
+                    result: PromiseSettledResult<Response>
+                ) => {
+                    const detail =
+                        result.status === "rejected"
+                            ? result.reason
+                            : `HTTP ${result.value.status}`;
+                    console.warn(
+                        `Wikipedia ${source} request failed for "${wikiTitle}":`,
+                        detail
+                    );
+                    failures.push(source);
+                };
 
-                const summaryData = await summaryResponse.json();
-                const articleData = await articleResponse.json();
+                if (summaryResult.status === "fulfilled" && summaryResult.value.ok) {
+                    try {
+                        const summaryData = await summaryResult.value.json();
+                        if (cancelled) return;
+                        setSummary(summaryData);
 
-                if (articleData.html)
-                    articleData.html = cleanWikiHtml(articleData.html);
-
-                setSummary(summaryData);
-                setArticle(articleData);
-
-                // Extract dynamic panel facts from the Wikipedia extract
-                if (summaryData.extract && site) {
-                    setPanelFacts(extractPanelFacts(summaryData.extract, site.name));
+                        if (summaryData.extract && site) {
+                            setPanelFacts(extractPanelFacts(summaryData.extract, site.name));
+                        }
+                        if (
+                            !summaryData.thumbnail?.source &&
+                            !summaryData.originalimage?.source
+                        ) {
+                            loadFallbackImage();
+                        } else {
+                            setFallbackImage(null);
+                        }
+                    } catch (reason) {
+                        console.warn("Could not read the Wikipedia summary:", reason);
+                        failures.push("summary");
+                        loadFallbackImage();
+                    }
+                } else {
+                    reportFailure("summary", summaryResult);
+                    loadFallbackImage();
                 }
-            } catch (err) {
-                console.error(err);
+
+                if (articleResult.status === "fulfilled" && articleResult.value.ok) {
+                    try {
+                        const articleData = await articleResult.value.json();
+                        if (cancelled) return;
+                        if (typeof articleData.html !== "string" || !articleData.html.trim()) {
+                            console.warn("The Wikipedia article response did not contain HTML.");
+                            failures.push("article");
+                        } else {
+                            articleData.html = cleanWikiHtml(articleData.html);
+                            setArticle(articleData);
+                        }
+                    } catch (reason) {
+                        console.warn("Could not read the Wikipedia article:", reason);
+                        failures.push("article");
+                    }
+                } else {
+                    reportFailure("article", articleResult);
+                }
+
+                if (failures.length) {
+                    const failedContent =
+                        failures.length === 2
+                            ? "The Wikipedia summary and article"
+                            : `The Wikipedia ${failures[0]}`;
+                    setError(
+                        `${failedContent} could not be loaded. Local heritage details are still available.`
+                    );
+                }
+            } catch (reason) {
+                console.warn("Wikipedia content could not be loaded:", reason);
                 setError("Unable to load the heritage archive right now.");
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         }
 
-        loadWikipedia();
-    }, [site?.wikiTitle]);
+        void loadWikipedia();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [site]);
 
     /* -------------------------------------------------------
        NOT FOUND
@@ -574,8 +654,8 @@ export default function HeritageArchivePage() {
 
     if (!site) {
         return (
-            <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
-                <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <main className="heritage-page heritage-page--crimson site-detail-page min-h-screen text-[#F5EFE3]">
+                <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                     <div className="mx-auto flex max-w-7xl items-center justify-between">
                         <Link
                             href="/explore"
@@ -630,13 +710,13 @@ export default function HeritageArchivePage() {
        ------------------------------------------------------- */
 
     return (
-        <main className="min-h-screen bg-[#F5EFE3] text-[#291522]">
+        <main className="heritage-page heritage-page--crimson site-detail-page min-h-screen text-[#F5EFE3]">
 
             {/* =============================================
                 NAVBAR  — identical to Hampi
                 ============================================= */}
 
-            <nav className="border-b border-[#B08A4A]/30 bg-[#F5EFE3] px-8 py-5">
+            <nav className="border-b border-[#B08A4A]/30 px-8 py-5">
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
 
                     <Link
@@ -711,9 +791,16 @@ export default function HeritageArchivePage() {
 
                     {/* IMAGE */}
                     <div className="relative min-h-[500px] overflow-hidden rounded-2xl bg-[#C8B7C9]">
-                        {summary?.thumbnail?.source ? (
+                        {summary?.thumbnail?.source ||
+                        summary?.originalimage?.source ||
+                        fallbackImage?.url ? (
                             <img
-                                src={summary.thumbnail.source}
+                                src={
+                                    summary?.thumbnail?.source ||
+                                    summary?.originalimage?.source ||
+                                    fallbackImage?.url ||
+                                    ""
+                                }
                                 alt={site.name}
                                 className="absolute inset-0 h-full w-full object-cover"
                             />
@@ -721,10 +808,25 @@ export default function HeritageArchivePage() {
                             <div className="absolute inset-0 flex items-center justify-center">
                                 <p className="text-sm text-[#541B35]/60">
                                     {loading
+                                        || fallbackImageLoading
                                         ? `Loading ${site.name} image...`
                                         : "Image unavailable"}
                                 </p>
                             </div>
+                        )}
+
+                        {fallbackImage && (
+                            <a
+                                href={fallbackImage.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="absolute bottom-4 right-4 z-10 rounded bg-[#291522]/75 px-2 py-1 text-[10px] text-[#F5EFE3]"
+                            >
+                                Photo: {fallbackImage.credit}
+                                {fallbackImage.license
+                                    ? ` · ${fallbackImage.license}`
+                                    : ""}
+                            </a>
                         )}
 
                         <div className="absolute inset-0 bg-gradient-to-t from-[#291522]/80 via-transparent to-transparent" />
@@ -745,7 +847,7 @@ export default function HeritageArchivePage() {
                     </div>
 
                     {/* TITLE */}
-                    <div>
+                    <div className="site-detail-copy">
                         <p className="text-sm uppercase tracking-[0.3em] text-[#9A493C]">
                             Heritage Archive
                         </p>
@@ -830,8 +932,8 @@ export default function HeritageArchivePage() {
                 ============================================= */}
 
             {hasCoords && (
-                <section className="border-y border-[#B08A4A]/30 bg-[#FBF8F1]">
-                    <div className="mx-auto max-w-7xl px-8 py-16">
+                <section className="border-y border-[#B08A4A]/30">
+                    <div className="mx-auto my-8 max-w-7xl rounded-2xl bg-[#FBF8F1] px-8 py-16">
 
                         <div className="mb-10">
                             <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">
@@ -923,11 +1025,11 @@ export default function HeritageArchivePage() {
                 — identical layout to Hampi
                 ============================================= */}
 
-            <section className="bg-[#FBF8F1]">
+            <section>
                 <div className="mx-auto grid max-w-7xl gap-12 px-8 py-16 lg:grid-cols-[minmax(0,1fr)_390px]">
 
                     {/* LEFT — WIKIPEDIA */}
-                    <article>
+                    <article className="rounded-2xl bg-[#FBF8F1] p-8">
                         <div className="mb-10">
                             <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">
                                 Heritage Documentation
@@ -935,10 +1037,6 @@ export default function HeritageArchivePage() {
                             <h2 className="mt-3 font-serif text-4xl text-[#541B35]">
                                 About {site.name}
                             </h2>
-                            <p className="mt-3 text-sm text-[#291522]/50">
-                                Wikipedia content retrieved through the
-                                Wikimedia API.
-                            </p>
                         </div>
 
                         {loading && (
@@ -1173,7 +1271,7 @@ export default function HeritageArchivePage() {
                 3D EXPERIENCE PLACEHOLDER  — identical to Hampi
                 ============================================= */}
 
-            <section className="border-t border-[#B08A4A]/30 px-8 py-16">
+            <section className="border-t border-[#B08A4A]/30 bg-[#FBF8F1] px-8 py-16">
                 <div className="mx-auto max-w-5xl text-center">
                     <p className="text-xs uppercase tracking-[0.3em] text-[#9A493C]">
                         Interactive Experience

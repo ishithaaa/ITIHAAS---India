@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #F5EFE3;
+  --foreground: #291522;
+  --heritage-wine: #4A0D20;
+  --heritage-rose: #B83268;
+  --heritage-gold: #B08A4A;
+  --heritage-paper: #F5EFE3;
 }
 
 @theme inline {
@@ -12,15 +16,137 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+.heritage-page {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--heritage-paper);
+  background-image:
+    linear-gradient(90deg, rgb(176 138 74 / 2%), transparent 18%, transparent 82%, rgb(176 138 74 / 2%));
+}
+
+.heritage-page::before {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(176 138 74 / 72%) 18%,
+    rgb(184 50 104 / 60%) 50%,
+    rgb(176 138 74 / 72%) 82%,
+    transparent
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.heritage-page--crimson {
+  background-color: var(--heritage-wine);
+  background-image:
+    radial-gradient(ellipse at 28% 18%, rgb(119 34 57 / 26%), transparent 58%),
+    linear-gradient(135deg, #4A0D20, #4A0D20);
+  color: #FFF7E8;
+}
+
+.site-detail-page nav {
+  background-color: transparent;
+}
+
+.site-detail-page nav a {
+  color: #FFF7E8;
+}
+
+.site-detail-page nav a:hover {
+  color: #D5AF62;
+}
+
+.site-detail-page nav > div > a:last-child {
+  border-color: rgb(213 175 98 / 55%);
+  color: #D5AF62;
+}
+
+.site-detail-page > div a {
+  color: #D5AF62;
+}
+
+.site-detail-page > div > p:first-child,
+.site-detail-page .site-detail-copy > p:first-child {
+  color: #D5AF62;
+}
+
+.site-detail-page > div > p:nth-of-type(2),
+.site-detail-page .site-detail-copy > p:nth-of-type(2) {
+  color: rgb(245 239 227 / 80%);
+}
+
+.site-detail-page h1 {
+  color: #FFF7E8;
+}
+
+.site-detail-page .site-detail-copy > div:last-child > a:last-child,
+.site-detail-page .site-detail-copy > div:last-child > button:last-child {
+  border-color: #D5AF62;
+  color: #FFF7E8;
+}
+
+.site-detail-page .site-detail-copy [role="status"] {
+  color: #FFF7E8;
+}
+
+.site-detail-page > footer {
+  color: rgb(245 239 227 / 70%);
+}
+
+.india-map-wrapper svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.india-map-wrapper svg path {
+  cursor: pointer;
+  transition: fill 0.3s ease;
+}
+
+.india-map-wrapper svg path:hover {
+  fill: #B83268;
+}
+
+.india-map-tooltip {
+  border: 1px solid #B08A4A;
+  border-radius: 0.375rem;
+  background: #541B35;
+  color: #F5EFE3;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: 0 4px 12px rgb(20 3 10 / 25%);
+}
+
+.india-map-wrapper {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
