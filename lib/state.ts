@@ -26,7 +26,7 @@ export const indianStates: IndianState[] = [
   { id: "IN-ML", name: "Meghalaya", slug: "meghalaya" },
   { id: "IN-MZ", name: "Mizoram", slug: "mizoram" },
   { id: "IN-NL", name: "Nagaland", slug: "nagaland" },
-  { id: "IN-OR", name: "Odisha", slug: "odisha" },
+  { id: "IN-OD", name: "Odisha", slug: "odisha" },
   { id: "IN-PB", name: "Punjab", slug: "punjab" },
   { id: "IN-RJ", name: "Rajasthan", slug: "rajasthan" },
   { id: "IN-SK", name: "Sikkim", slug: "sikkim" },

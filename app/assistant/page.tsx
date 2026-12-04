@@ -27,6 +27,7 @@ export default function AssistantPage() {
     const [historyReady, setHistoryReady] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [deletingConversationId, setDeletingConversationId] = useState<string | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -124,7 +125,7 @@ export default function AssistantPage() {
     }
 
     async function openConversation(conversation: ChatConversation) {
-        if (!userId || loading || historyLoading) return;
+        if (!userId || loading || historyLoading || deletingConversationId) return;
 
         setError("");
         setHistoryLoading(true);
@@ -147,6 +148,42 @@ export default function AssistantPage() {
             setError("Couldn't load this conversation. Please try again.");
         } finally {
             setHistoryLoading(false);
+        }
+    }
+
+    async function deleteConversation(conversation: ChatConversation) {
+        if (!userId || loading || historyLoading || deletingConversationId) return;
+
+        const confirmed = window.confirm(
+            `Delete "${conversation.title}" and all its messages? This cannot be undone.`
+        );
+        if (!confirmed) return;
+
+        setError("");
+        setDeletingConversationId(conversation.id);
+
+        try {
+            const { error: deleteError } = await supabase
+                .from("chat_conversations")
+                .delete()
+                .eq("id", conversation.id)
+                .eq("user_id", userId);
+
+            if (deleteError) throw deleteError;
+
+            setConversations((current) =>
+                current.filter((item) => item.id !== conversation.id)
+            );
+
+            if (activeConversationId === conversation.id) {
+                setActiveConversationId(null);
+                setMessages([]);
+            }
+        } catch (deleteError) {
+            console.error("Could not delete chat:", deleteError);
+            setError("Couldn't delete this conversation. Please try again.");
+        } finally {
+            setDeletingConversationId(null);
         }
     }
 
@@ -345,7 +382,7 @@ export default function AssistantPage() {
                     <button
                         type="button"
                         onClick={startNewChat}
-                        disabled={loading || historyLoading}
+                        disabled={loading || historyLoading || deletingConversationId !== null}
                         className="w-full rounded-xl bg-[#541B35] px-4 py-3 text-left text-sm text-[#F5EFE3] transition hover:bg-[#B83268] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         + New chat
@@ -366,24 +403,44 @@ export default function AssistantPage() {
                             </p>
                         ) : (
                             conversations.map((conversation) => (
-                                <button
-                                    key={conversation.id}
-                                    type="button"
-                                    onClick={() => void openConversation(conversation)}
-                                    disabled={loading || historyLoading}
-                                    className={`w-full rounded-xl px-3 py-3 text-left transition disabled:cursor-wait disabled:opacity-60 ${
-                                        conversation.id === activeConversationId
-                                            ? "bg-[#B83268]/10 text-[#541B35]"
-                                            : "text-[#291522]/75 hover:bg-[#B83268]/5"
-                                    }`}
-                                >
-                                    <span className="block truncate text-sm">
-                                        {conversation.title}
-                                    </span>
-                                    <span className="mt-1 block text-[10px] text-[#291522]/45">
-                                        {new Date(conversation.updated_at).toLocaleDateString()}
-                                    </span>
-                                </button>
+                                <div key={conversation.id} className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => void openConversation(conversation)}
+                                        disabled={loading || historyLoading || deletingConversationId !== null}
+                                        className={`min-w-0 flex-1 rounded-xl px-3 py-3 text-left transition disabled:cursor-wait disabled:opacity-60 ${
+                                            conversation.id === activeConversationId
+                                                ? "bg-[#B83268]/10 text-[#541B35]"
+                                                : "text-[#291522]/75 hover:bg-[#B83268]/5"
+                                        }`}
+                                    >
+                                        <span className="block truncate text-sm">
+                                            {conversation.title}
+                                        </span>
+                                        <span className="mt-1 block text-[10px] text-[#291522]/45">
+                                            {new Date(conversation.updated_at).toLocaleDateString()}
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => void deleteConversation(conversation)}
+                                        disabled={loading || historyLoading || deletingConversationId !== null}
+                                        aria-label={`Delete ${conversation.title}`}
+                                        title="Delete chat"
+                                        className="shrink-0 rounded-lg p-2 text-[#291522]/45 transition hover:bg-red-100 hover:text-red-700 disabled:cursor-wait disabled:opacity-40"
+                                    >
+                                        <svg
+                                            aria-hidden="true"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.8"
+                                            className="h-4 w-4"
+                                        >
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                                        </svg>
+                                    </button>
+                                </div>
                             ))
                         )}
                     </div>

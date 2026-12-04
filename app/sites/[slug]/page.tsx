@@ -918,9 +918,9 @@ export default function HeritageArchivePage() {
                                 </p>
                             )}
 
-                            <button className="rounded-full border border-[#541B35] px-7 py-3 text-sm text-[#541B35] transition hover:bg-[#541B35] hover:text-white">
+                            <Link href="/assistant" className="rounded-full border border-[#541B35] px-7 py-3 text-sm text-[#541B35] transition hover:bg-[#541B35] hover:text-white">
                                 Ask ITIHAAS
-                            </button>
+                            </Link>
                         </div>
                     </div>
 

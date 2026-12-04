@@ -61,9 +61,7 @@ export default function SearchPage() {
         }
 
         return heritageSites.filter((site) =>
-            `${site.name} ${site.state} ${site.period} ${site.description}`
-                .toLowerCase()
-                .includes(search)
+            site.name.toLowerCase().includes(search)
         );
     }, [query]);
 

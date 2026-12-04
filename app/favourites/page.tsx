@@ -179,6 +179,12 @@ export default function FavouritesPage() {
                     >
                         Favourites
                     </Link>
+                    <Link href="/recommendations">
+                        Recommendations
+                    </Link>
+                    <Link href="/assistant">
+                        Chatbot
+                    </Link>
                 </nav>
             </header>
 
@@ -635,6 +641,8 @@ export default function FavouritesPage() {
                 @media (max-width: 600px) {
                     .favourites-navbar nav {
                         gap: 12px;
+                        flex-wrap: wrap;
+                        justify-content: flex-end;
                     }
 
                     .favourites-navbar nav a {
