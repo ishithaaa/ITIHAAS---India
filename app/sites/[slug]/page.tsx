@@ -422,6 +422,7 @@ export default function HeritageArchivePage() {
     const [article, setArticle] = useState<WikiArticle | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [wikipediaArticleMissing, setWikipediaArticleMissing] = useState(false);
     const [panelFacts, setPanelFacts] = useState<PanelFacts>({});
 
     /* -------------------------------------------------------
@@ -527,6 +528,13 @@ export default function HeritageArchivePage() {
         let cancelled = false;
         const wikiTitle = site.wikiTitle || site.name;
 
+        setLoading(true);
+        setError("");
+        setWikipediaArticleMissing(false);
+        setSummary(null);
+        setArticle(null);
+        setPanelFacts({});
+
         async function loadWikipedia() {
             const loadFallbackImage = () => {
                 setFallbackImage(null);
@@ -625,6 +633,20 @@ export default function HeritageArchivePage() {
                 }
 
                 if (failures.length) {
+                    const articleNotFound =
+                        summaryResult.status === "fulfilled" &&
+                        summaryResult.value.status === 404 &&
+                        articleResult.status === "fulfilled" &&
+                        articleResult.value.status === 404;
+
+                    if (articleNotFound) {
+                        setWikipediaArticleMissing(true);
+                        setError(
+                            "A dedicated English Wikipedia article was not found for this site. Local heritage details are still available."
+                        );
+                        return;
+                    }
+
                     const failedContent =
                         failures.length === 2
                             ? "The Wikipedia summary and article"
@@ -699,6 +721,14 @@ export default function HeritageArchivePage() {
         stateName.toLowerCase().replace(/\s+/g, "-");
     const stateExploreHref = `/explore/${stateSlug}`;
     const stateLabel = `${stateName} Heritage`;
+    const wikipediaSearchUrl = `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(
+        `${site.name} ${site.location}`
+    )}`;
+    const wikipediaSourceUrl = wikipediaArticleMissing
+        ? wikipediaSearchUrl
+        : `https://en.wikipedia.org/wiki/${encodeURIComponent(
+              (site.wikiTitle || site.name).replace(/ /g, "_")
+          )}`;
 
     const lat = site.latitude ?? null;
     const lng = site.longitude ?? null;
@@ -1050,6 +1080,16 @@ export default function HeritageArchivePage() {
                         {error && (
                             <div className="rounded-2xl border border-[#9A493C]/40 bg-[#9A493C]/5 p-8">
                                 <p className="text-[#541B35]">{error}</p>
+                                {wikipediaArticleMissing && (
+                                    <a
+                                        href={wikipediaSearchUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-4 inline-block text-sm text-[#8F3658] underline hover:text-[#541B35]"
+                                    >
+                                        Search Wikipedia for {site.name} ↗
+                                    </a>
+                                )}
                             </div>
                         )}
 
@@ -1223,14 +1263,14 @@ export default function HeritageArchivePage() {
                                         SOURCES
                                     </p>
                                     <a
-                                        href={`https://en.wikipedia.org/wiki/${encodeURIComponent(
-                                            site.wikiTitle || site.name
-                                        )}`}
+                                        href={wikipediaSourceUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="block border-b border-[#E2D7C7] py-2.5 text-xs text-[#8F3658] hover:text-[#541B35]"
                                     >
-                                        Wikipedia ↗
+                                        {wikipediaArticleMissing
+                                            ? "Search Wikipedia ↗"
+                                            : "Wikipedia ↗"}
                                     </a>
                                     {site.archive?.sources?.map((src, i) => (
                                         <a

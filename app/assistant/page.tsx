@@ -318,6 +318,7 @@ export default function AssistantPage() {
 
     const suggestedQuestions = [
         "Tell me about the history of Hampi",
+        "What is the best time to visit Hampi?",
         "What is Dravidian architecture?",
         "Who built the Taj Mahal?",
         "What makes Hoysala temples unique?",
@@ -461,7 +462,8 @@ export default function AssistantPage() {
 
                     <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[#F5EFE3]/75 md:text-base">
                         Discover the stories behind India&apos;s monuments, ancient
-                        civilizations, architecture and living traditions.
+                        civilizations, architecture and living traditions, and get practical
+                        tips for planning your visits.
                     </p>
 
                     <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#B08A4A]/40 bg-[#F5EFE3] px-4 py-2 text-xs text-[#541B35]">
@@ -512,7 +514,7 @@ export default function AssistantPage() {
 
                                     <p className="mt-2 text-sm leading-7 text-[#291522]/70">
                                         I&apos;m here to help you explore India&apos;s monuments,
-                                        history, architecture, art and cultural heritage.
+                                        history, architecture, art, cultural heritage and visitor tips.
                                     </p>
 
                                     <p className="mt-3 text-sm font-medium text-[#541B35]">
@@ -621,7 +623,7 @@ export default function AssistantPage() {
                                 type="text"
                                 value={message}
                                 onChange={(event) => setMessage(event.target.value)}
-                                placeholder="Ask about Indian heritage..."
+                                placeholder="Ask about a heritage site or plan a visit..."
                                 disabled={!historyReady || historyLoading}
                                 className="min-w-0 flex-1 bg-transparent text-sm text-[#291522] outline-none placeholder:text-[#291522]/40"
                             />

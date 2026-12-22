@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useEffect } from "react";
+import { type ChangeEvent, useMemo, useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
@@ -19,6 +19,17 @@ type HeritageSite = {
     href: string;
 };
 
+type IdentifiedSite = {
+    name: string;
+    location: string;
+    description: string;
+    href: string;
+};
+
+type IdentificationResponse = {
+    site: IdentifiedSite | null;
+};
+
 const heritageSites: HeritageSite[] = catalogue.map((site) => ({
     name: site.name,
     state: site.location.split(",").slice(-1)[0].trim(),
@@ -30,16 +41,98 @@ const heritageSites: HeritageSite[] = catalogue.map((site) => ({
     href: site.href,
 }));
 
+const MAX_SOURCE_PHOTO_SIZE = 25 * 1024 * 1024;
+const MAX_UPLOAD_PHOTO_SIZE = 8 * 1024 * 1024;
+const SUPPORTED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+async function preparePhoto(file: File): Promise<File> {
+    const bitmap = await createImageBitmap(file);
+
+    try {
+        const maxDimension = 1600;
+        const scale = Math.min(
+            1,
+            maxDimension / Math.max(bitmap.width, bitmap.height)
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+            throw new Error("This browser could not prepare the photo.");
+        }
+
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        const compressedPhoto = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob(
+                (blob) => {
+                    if (blob) {
+                        resolve(blob);
+                    } else {
+                        reject(new Error("This browser could not prepare the photo."));
+                    }
+                },
+                "image/jpeg",
+                0.84
+            );
+        });
+
+        return new File([compressedPhoto], "heritage-photo.jpg", {
+            type: "image/jpeg",
+        });
+    } finally {
+        bitmap.close();
+    }
+}
+
+function isIdentificationResponse(
+    value: unknown
+): value is IdentificationResponse {
+    if (typeof value !== "object" || value === null || !("site" in value)) {
+        return false;
+    }
+
+    if (value.site === null) {
+        return true;
+    }
+
+    if (typeof value.site !== "object" || value.site === null) {
+        return false;
+    }
+
+    const site = value.site as Record<string, unknown>;
+    return (
+        typeof site.name === "string" &&
+        typeof site.location === "string" &&
+        typeof site.description === "string" &&
+        typeof site.href === "string"
+    );
+}
+
 export default function SearchPage() {
     const router = useRouter();
     const supabase = createClient();
 
     const [query, setQuery] = useState("");
+    const [isIdentifying, setIsIdentifying] = useState(false);
+    const [identification, setIdentification] =
+        useState<IdentificationResponse | null>(null);
+    const [identificationError, setIdentificationError] = useState("");
+    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     const [siteImages, setSiteImages] = useState<Record<string, HeritageImage>>({});
     const [loadingImages, setLoadingImages] = useState<Record<string, boolean>>({});
     const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+    const photoInputRef = useRef<HTMLInputElement>(null);
     const resultsGridRef = useRef<HTMLDivElement>(null);
     const requestedImages = useRef(new Set<string>());
+
+    useEffect(() => {
+        if (!photoPreview) return;
+
+        return () => URL.revokeObjectURL(photoPreview);
+    }, [photoPreview]);
 
     useEffect(() => {
         const checkAuth = async () => {
@@ -52,6 +145,74 @@ export default function SearchPage() {
 
         checkAuth();
     }, []);
+
+    const handlePhotoSelected = async (
+        event: ChangeEvent<HTMLInputElement>
+    ) => {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        if (!file) return;
+
+        setIdentification(null);
+        setIdentificationError("");
+
+        if (!SUPPORTED_PHOTO_TYPES.has(file.type)) {
+            setIdentificationError("Choose a JPEG, PNG, or WebP photo.");
+            input.value = "";
+            return;
+        }
+
+        if (file.size > MAX_SOURCE_PHOTO_SIZE) {
+            setIdentificationError("Choose a photo smaller than 25 MB.");
+            input.value = "";
+            return;
+        }
+
+        setPhotoPreview(URL.createObjectURL(file));
+        setIsIdentifying(true);
+
+        try {
+            const photo = await preparePhoto(file);
+            if (photo.size > MAX_UPLOAD_PHOTO_SIZE) {
+                throw new Error("This photo is still too large. Try a smaller image.");
+            }
+
+            const formData = new FormData();
+            formData.append("image", photo);
+
+            const response = await fetch("/api/identify-site", {
+                method: "POST",
+                body: formData,
+            });
+            const responseBody: unknown = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                const errorMessage =
+                    typeof responseBody === "object" &&
+                    responseBody !== null &&
+                    "error" in responseBody &&
+                    typeof responseBody.error === "string"
+                        ? responseBody.error
+                        : "The site could not be identified. Please try again.";
+                throw new Error(errorMessage);
+            }
+
+            if (!isIdentificationResponse(responseBody)) {
+                throw new Error("The identification service returned an invalid response.");
+            }
+
+            setIdentification(responseBody);
+        } catch (error) {
+            setIdentificationError(
+                error instanceof Error
+                    ? error.message
+                    : "The site could not be identified. Please try again."
+            );
+        } finally {
+            setIsIdentifying(false);
+            input.value = "";
+        }
+    };
 
     const results = useMemo(() => {
         const search = query.trim().toLowerCase();
@@ -204,6 +365,7 @@ export default function SearchPage() {
 
                     {query && (
                         <button
+                            type="button"
                             className="clear-button"
                             onClick={() => setQuery("")}
                         >
@@ -211,6 +373,81 @@ export default function SearchPage() {
                         </button>
                     )}
 
+                </div>
+
+                <div className="visual-search">
+                    <input
+                        ref={photoInputRef}
+                        className="visual-search-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        aria-label="Take or upload a photo of a heritage site"
+                        onChange={handlePhotoSelected}
+                    />
+                    <button
+                        className="identify-button"
+                        type="button"
+                        disabled={isIdentifying}
+                        onClick={() => photoInputRef.current?.click()}
+                    >
+                        {isIdentifying
+                            ? "Identifying site..."
+                            : "📷 Identify a site from a photo"}
+                    </button>
+                    <p className="visual-search-note">
+                        Take a clear photo or choose one from your device. The
+                        photo is sent to Groq for analysis and is not stored by
+                        ITIHAAS.
+                    </p>
+
+                    {photoPreview && (
+                        <img
+                            className="identification-preview"
+                            src={photoPreview}
+                            alt="Photo submitted for site identification"
+                        />
+                    )}
+
+                    {isIdentifying && (
+                        <p className="identification-status" role="status">
+                            Looking for a match in the ITIHAAS site catalogue...
+                        </p>
+                    )}
+
+                    {identificationError && (
+                        <p className="identification-error" role="alert">
+                            {identificationError}
+                        </p>
+                    )}
+
+                    {identification && (
+                        <div className="identification-result" aria-live="polite">
+                            {identification.site ? (
+                                <>
+                                    <span className="identification-label">
+                                        LIKELY MATCH
+                                    </span>
+                                    <h2>{identification.site.name}</h2>
+                                    <p className="identification-location">
+                                        {identification.site.location}
+                                    </p>
+                                    <p>{identification.site.description}</p>
+                                    <Link href={identification.site.href}>
+                                        Explore this site →
+                                    </Link>
+                                </>
+                            ) : (
+                                <>
+                                    <h2>We couldn’t identify it confidently</h2>
+                                    <p>
+                                        Try a clear photo showing the whole site,
+                                        or search for it by name.
+                                    </p>
+                                </>
+                            )}
+                        </div>
+                    )}
                 </div>
 
             </section>
@@ -518,6 +755,112 @@ export default function SearchPage() {
 
                 .search-box input::placeholder {
                     color: #9b898f;
+                }
+
+                .visual-search {
+                    width: min(760px, 100%);
+                    margin: 22px auto 0;
+                    text-align: center;
+                }
+
+                .visual-search-input {
+                    display: none;
+                }
+
+                .identify-button {
+                    min-height: 48px;
+                    padding: 0 22px;
+                    border: 1px solid #d5af62;
+                    border-radius: 4px;
+                    background: transparent;
+                    color: #fff7e8;
+                    font: inherit;
+                    cursor: pointer;
+                    transition: background-color 0.2s ease,
+                        color 0.2s ease;
+                }
+
+                .identify-button:hover:not(:disabled) {
+                    background: #d5af62;
+                    color: #291522;
+                }
+
+                .identify-button:disabled {
+                    cursor: wait;
+                    opacity: 0.7;
+                }
+
+                .visual-search-note,
+                .identification-status,
+                .identification-error {
+                    margin: 12px auto 0 !important;
+                    font-size: 12px !important;
+                    line-height: 1.6 !important;
+                }
+
+                .visual-search-note,
+                .identification-status {
+                    color: rgba(245, 239, 227, 0.7) !important;
+                }
+
+                .identification-error {
+                    color: #ffd2d2 !important;
+                }
+
+                .identification-preview {
+                    display: block;
+                    width: min(220px, 100%);
+                    max-height: 180px;
+                    margin: 18px auto 0;
+                    border: 1px solid rgba(176, 138, 74, 0.55);
+                    border-radius: 6px;
+                    object-fit: cover;
+                }
+
+                .identification-result {
+                    margin-top: 20px;
+                    padding: 22px;
+                    border: 1px solid rgba(176, 138, 74, 0.55);
+                    border-radius: 6px;
+                    background: rgba(41, 21, 34, 0.55);
+                    text-align: left;
+                }
+
+                .identification-label {
+                    color: #d5af62;
+                    font-size: 10px;
+                    letter-spacing: 0.2em;
+                }
+
+                .identification-result h2 {
+                    margin: 8px 0;
+                    color: #fff7e8;
+                    font-family: Georgia, serif;
+                    font-size: 25px;
+                    font-weight: 400;
+                }
+
+                .identification-result p {
+                    margin: 8px 0;
+                    color: rgba(245, 239, 227, 0.78);
+                    font-size: 13px;
+                    line-height: 1.6;
+                }
+
+                .identification-result .identification-location {
+                    color: #d5af62;
+                }
+
+                .identification-result a {
+                    display: inline-block;
+                    margin-top: 8px;
+                    color: #f0c66f;
+                    font-size: 13px;
+                    text-decoration: none;
+                }
+
+                .identification-result a:hover {
+                    text-decoration: underline;
                 }
 
                 .clear-button {
